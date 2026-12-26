@@ -1,4 +1,5 @@
 import { PrismaClient, Prisma } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { Redis } from "ioredis";
 import { z } from "zod";
 import {
@@ -53,7 +54,9 @@ if (separateStaffHost)
   staffUrl.hostname = "admin." + staffUrl.hostname;
 export const staffOrigin = staffUrl.origin;
 export const staffHost = staffUrl.host;
-export const db = new PrismaClient({ datasources: { db: { url: env.DATABASE_URL } } }),
+export const db = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: env.DATABASE_URL, max: 3, connectionTimeoutMillis: 10000 }),
+}),
   log = pino(),
   redis = new Redis(env.REDIS_URL || "redis://127.0.0.1:6379", {
     maxRetriesPerRequest: 2,

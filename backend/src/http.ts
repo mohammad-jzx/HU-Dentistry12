@@ -159,9 +159,25 @@ export function route(
     },
   );
 }
-route("get", "/health", "public", async () => {
-  await db.$queryRaw`SELECT 1`;
-  await state.ping();
+route("get", "/health", "public", async (_r, s) => {
+  try {
+    await db.$queryRaw`SELECT 1`;
+    await state.ping();
+    await db.role.count();
+    await db.runtimeState.count();
+    return { ok: true, databaseDriver: "postgres-pg" };
+  } catch (error) {
+    const e = error as { name?: string; code?: string; errorCode?: string; message?: string };
+    const code = e.code ?? e.errorCode;
+    const message = String(e.message ?? "");
+    const reason = code === "P2021" || /relation .* does not exist/i.test(message)
+      ? "schema_unavailable"
+      : /wasm|query compiler|cannot find module|enoent/i.test(message)
+        ? "database_driver_unavailable"
+        : "database_unavailable";
+    log.error({ kind: e.name, code, reason }, "Database health check failed");
+    s.status(503).json({ ok: false, reason, databaseDriver: "postgres-pg" });
+  }
 });
 route("get", "/public/verify/:code/image", "public", async (r, s) => {
   await limit("image:" + r.ip, 60);
