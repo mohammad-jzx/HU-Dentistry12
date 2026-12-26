@@ -1,0 +1,115 @@
+# Staging blueprint. Review costs and prerequisites in docs/render.md.
+databases:
+  - name: hu-dentistry-db
+    databaseName: hu
+    postgresMajorVersion: "17"
+    region: frankfurt
+    plan: 0.1c-256mb
+    ipAllowList: []
+
+services:
+  - type: web
+    name: hu-dentistry-api
+    runtime: docker
+    region: frankfurt
+    plan: 1c-2g
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    preDeployCommand: npm run migrate
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ORIGIN
+        value: https://dentistry-hu.netlify.app
+      - key: VERIFY_ORIGIN
+        value: https://dentistry-hu.netlify.app
+      - key: STAFF_SEPARATE_HOST
+        value: "false"
+      - key: DATABASE_URL
+        fromDatabase:
+            name: hu-dentistry-db
+            property: connectionString
+      - key: REDIS_URL
+        sync: false
+      - key: KEY
+        sync: false
+      - key: BUCKET
+        sync: false
+      - key: AWS_REGION
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: CLAMD_HOST
+        sync: false
+  - type: worker
+    name: hu-dentistry-worker
+    runtime: docker
+    region: frankfurt
+    plan: 1c-2g
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    dockerCommand: node --import tsx backend/src/worker.ts
+    envVars:
+      - key: NODE_ENV
+        fromService:
+          type: web
+          name: hu-dentistry-api
+          envVarKey: NODE_ENV
+      - key: ORIGIN
+        fromService:
+          type: web
+          name: hu-dentistry-api
+          envVarKey: ORIGIN
+      - key: VERIFY_ORIGIN
+        fromService:
+          type: web
+          name: hu-dentistry-api
+          envVarKey: VERIFY_ORIGIN
+      - key: STAFF_SEPARATE_HOST
+        fromService:
+          type: web
+          name: hu-dentistry-api
+          envVarKey: STAFF_SEPARATE_HOST
+      - key: DATABASE_URL
+        fromService:
+          type: web
+          name: hu-dentistry-api
+          envVarKey: DATABASE_URL
+      - key: REDIS_URL
+        fromService:
+          type: web
+          name: hu-dentistry-api
+          envVarKey: REDIS_URL
+      - key: KEY
+        fromService:
+          type: web
+          name: hu-dentistry-api
+          envVarKey: KEY
+      - key: BUCKET
+        fromService:
+          type: web
+          name: hu-dentistry-api
+          envVarKey: BUCKET
+      - key: AWS_REGION
+        fromService:
+          type: web
+          name: hu-dentistry-api
+          envVarKey: AWS_REGION
+      - key: AWS_ACCESS_KEY_ID
+        fromService:
+          type: web
+          name: hu-dentistry-api
+          envVarKey: AWS_ACCESS_KEY_ID
+      - key: AWS_SECRET_ACCESS_KEY
+        fromService:
+          type: web
+          name: hu-dentistry-api
+          envVarKey: AWS_SECRET_ACCESS_KEY
+      - key: CLAMD_HOST
+        fromService:
+          type: web
+          name: hu-dentistry-api
+          envVarKey: CLAMD_HOST

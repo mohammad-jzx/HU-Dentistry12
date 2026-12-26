@@ -3,7 +3,11 @@ import { Problem } from "./core";
 // clamd's INSTREAM transport. The endpoint is set only by the operator.
 export function scan(data: Buffer) {
   const host = process.env.CLAMD_HOST;
-  if (!host) return;
+  if (!host) {
+    if (process.env.RENDER && process.env.NODE_ENV === "production")
+      throw new Problem("Scanner unavailable", 503);
+    return;
+  }
   return new Promise<void>((resolve, reject) => {
     const socket = connect({ host, port: 3310 });
     const fail = () => {

@@ -8,6 +8,8 @@ import {
   DeleteObjectCommand,
 } from "@aws-sdk/client-s3";
 import { digest, ensure } from "./core";
+if (process.env.RENDER && process.env.NODE_ENV === "production" && !process.env.BUCKET)
+  throw new Error("BUCKET is required on Render for shared persistent storage");
 const root = process.env.STORAGE || "private",
   Bucket = process.env.BUCKET;
 const s3 = Bucket
