@@ -25,6 +25,7 @@ import {
 import { base, t, ar, useData, Facts, label, Button, Notice } from "./common";
 import { codeSchema } from "../../shared/rules";
 import "./style.css";
+const previewOnly = import.meta.env.VITE_PREVIEW_ONLY === "true";
 const staff = import.meta.env.DEV
   ? location.hostname === "admin.localhost"
   : import.meta.env.MODE === "staff";
@@ -79,6 +80,17 @@ function Portal() {
   const [scanning, scan] = useState(false);
   const verify = (id: string) => {
     scan(false);
+    if (previewOnly) {
+      const field = document.querySelector<HTMLInputElement>("#code");
+      if (field) field.value = id;
+      set(
+        t(
+          "Verification is offline. No result was issued.",
+          "التحقق غير متاح حاليًا. لم تصدر نتيجة.",
+        ),
+      );
+      return;
+    }
     set("");
     edit(false);
     client.removeQueries({ queryKey: ["/public/verify/" + id] });
@@ -119,6 +131,14 @@ function Portal() {
             if (v.success) verify(v.data);
           }}
         >
+          {previewOnly && (
+            <p role="status" className="mb-4 font-semibold">
+              {t(
+                "Preview only. The certificate registry is not connected.",
+                "نسخة للمعاينة فقط. لم يتم ربط سجل الشهادات بعد.",
+              )}
+            </p>
+          )}
           <label htmlFor="code">{label("code")}</label>
           <div className="entry">
             <div className="search">
@@ -170,7 +190,7 @@ function Portal() {
             <QRScanner onClose={() => scan(false)} onCode={verify} />
           </Suspense>
         )}
-        {code ? (
+        {code && !previewOnly ? (
           !edited && <Result key={location.key} code={code} />
         ) : (
           <section className="guide">
@@ -310,7 +330,31 @@ function App() {
       <Suspense fallback={<Notice busy />}>
         {Admin ? (
           <Routes>
-            <Route path="/admin/*" element={<Admin />} />
+            <Route
+              path="/admin/*"
+              element={
+                previewOnly ? (
+                  <main className="staff-background">
+                    <div className="staff-shell">
+                      <div className="login panel">
+                        <span className="portal-kicker">
+                          {t("Faculty of Dentistry", "كلية طب الأسنان")}
+                        </span>
+                        <h1>{t("Staff portal", "بوابة الموظفين")}</h1>
+                        <p>
+                          {t(
+                            "Preview only. Sign-in and certificate issuance will be available once the registry is connected.",
+                            "نسخة للمعاينة فقط. سيُتاح تسجيل الدخول وإصدار الشهادات بعد ربط سجل الشهادات.",
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                  </main>
+                ) : (
+                  <Admin />
+                )
+              }
+            />
             <Route path="*" element={<Navigate replace to="/admin" />} />
           </Routes>
         ) : (
