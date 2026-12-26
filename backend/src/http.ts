@@ -120,6 +120,7 @@ export function route(
       );
       s.locals.actor = {
         id,
+        localAdmin: isLocalAdmin(r, user),
         login: user.login,
         grants: user.policy.grants,
         request: s.locals.request,
@@ -208,6 +209,18 @@ const localAdminId =
 function localLogin(r: Request) {
   return Boolean(localAdminId && r.socket.remoteAddress === "127.0.0.1");
 }
+function isLocalAdmin(
+  r: Request,
+  user: { id: string; login: string; role: string } | null,
+) {
+  return (
+    localLogin(r) &&
+    user !== null &&
+    user.id === localAdminId &&
+    user.login === "admin" &&
+    user.role === "Super"
+  );
+}
 route("get", "/auth/options", "public", async (r) => ({
   localAdmin: localLogin(r),
 }));
@@ -227,11 +240,7 @@ route("post", "/auth/login", "public", async (r, s) => {
   const user = await db.employee.findUnique({
     where: { login: credentials.login },
   });
-  const passwordOnly =
-    localLogin(r) &&
-    user?.id === localAdminId &&
-    user?.login === "admin" &&
-    user.role === "Super";
+  const passwordOnly = isLocalAdmin(r, user);
   if (
     !user?.enabled ||
     !(await argon.verify(user.hash, credentials.password)) ||

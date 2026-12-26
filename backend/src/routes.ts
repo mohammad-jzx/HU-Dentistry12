@@ -10,7 +10,14 @@ import {
   warning,
 } from "../../shared/rules";
 import { db, audit, today, ensure, verificationUrl } from "./core";
-import { register, view, values, finalize, transition } from "./records";
+import {
+  register,
+  view,
+  values,
+  finalize,
+  transition,
+  needsSeparateApproval,
+} from "./records";
 import { qr } from "./documents";
 import { processFile } from "./isolate";
 import { digest } from "./core";
@@ -82,7 +89,7 @@ route("get", "/pending/selection", "approve", async (r, s, a) => {
   const eligible = rows
     .filter(
       (c) =>
-        (!policy.separate || c.preparer !== a.id) &&
+        (!policy.separate || !needsSeparateApproval(a, c.preparer)) &&
         (!c.expires || c.expires >= today()),
     )
     .map(({ code, revision }) => ({ code, revision }));

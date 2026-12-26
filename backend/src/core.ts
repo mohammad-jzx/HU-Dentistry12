@@ -100,6 +100,7 @@ export function otp(login: string, stored?: string) {
   });
 }
 export type Actor = {
+  localAdmin?: boolean;
   id: string;
   login: string;
   grants: string[];

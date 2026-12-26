@@ -211,9 +211,11 @@ export function Records({
       if (!eligible.length) {
         await inform(
           t(
-            "No eligible certificates. Expired certificates and records requiring another approver are excluded.",
-            "لا توجد شهادات مؤهلة. تُستثنى الشهادات المنتهية والتي تتطلب اعتماد موظف آخر.",
-          ),
+            "No certificates can be activated by this account. The selection excludes expired certificates and any you prepared if a second approver is required. Excluded count",
+            "لا يمكن لهذا الحساب تفعيل أي شهادة من النتائج. تُستثنى الشهادات المنتهية وما أعددته بنفسك عند اشتراط موظف آخر. عدد المستثناة",
+          ) +
+            " · " +
+            skipped,
         );
         return;
       }

@@ -89,7 +89,6 @@ const errors: Record<string, string> = {
   "Invalid credentials": "بيانات الدخول غير صحيحة",
   "Session expired": "انتهت الجلسة",
   "Too many requests": "طلبات كثيرة. حاول لاحقاً",
-  "Requires another approver": "يجب أن يعتمد الشهادة موظف آخر",
   "Invalid placement": "موضع غير صالح",
   "Choose an XLSX or CSV under 2 MB":
     "اختر ملف XLSX أو CSV بحجم لا يتجاوز ٢ ميغابايت",
@@ -121,6 +120,11 @@ const describe = (e: unknown) =>
       : String(e instanceof Error ? e.message : e);
 export function message(e: unknown) {
   const text = describe(e);
+  if (text === "Requires another approver")
+    return t(
+      "You prepared this certificate. The approval policy requires a different employee to activate it.",
+      "أنت أعددت هذه الشهادة. سياسة الاعتماد الحالية تشترط أن يفعّلها موظف آخر.",
+    );
   return ar ? errors[text] || text : text;
 }
 export function useData<T>(path: string, interval?: number) {

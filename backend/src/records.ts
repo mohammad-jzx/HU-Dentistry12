@@ -270,6 +270,9 @@ export async function finalize(
     throw e;
   }
 }
+export function needsSeparateApproval(a: Actor, preparer: string) {
+  return preparer === a.id && !a.localAdmin;
+}
 export async function transition(
   t: Tx,
   a: Actor,
@@ -286,7 +289,7 @@ export async function transition(
       409,
     );
     ensure(
-      c.preparer !== a.id ||
+      !needsSeparateApproval(a, c.preparer) ||
         !(await t.settings.findUniqueOrThrow({ where: { key: "main" } }))
           .separate,
       "Requires another approver",
