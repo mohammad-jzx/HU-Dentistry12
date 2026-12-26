@@ -17,9 +17,11 @@ export default defineConfig(({ mode }) => ({
           if (
             !staff &&
             (/^\/admin(?:\/|$)/i.test(path) ||
-              /^\/src\/(Admin|Records|Bulk|Stamp)\.tsx$/i.test(path) ||
+              /^\/src\/(Admin|Issue|Records|Bulk|GroupUpload|Stamp)\.tsx$/i.test(
+                path,
+              ) ||
               (/^\/api\//.test(path) &&
-                !/^\/api\/v1\/public\/verify\/[^/]+$/.test(path)))
+                !/^\/api\/v1\/public\/verify\/[^/]+(?:\/image)?$/.test(path)))
           ) {
             res.statusCode = 404;
             res.end("Not found");

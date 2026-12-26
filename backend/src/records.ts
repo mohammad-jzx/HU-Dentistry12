@@ -5,6 +5,7 @@ import {
   compatible,
   warning,
   layout,
+  printedLayout,
   codeSchema,
   type Meta,
   type Layout,
@@ -14,7 +15,7 @@ import {
   db,
   digest,
   ensure,
-  env,
+  verificationUrl,
   identifier,
   Problem,
   today,
@@ -50,6 +51,14 @@ export function values(m: Meta) {
     extra,
   };
 }
+export function stampOnly(c: Certificate) {
+  return (
+    c.extra !== null &&
+    typeof c.extra === "object" &&
+    !Array.isArray(c.extra) &&
+    c.extra.stampOnly === true
+  );
+}
 export function meta(c: Certificate) {
   return metadata.parse({
     name: c.name,
@@ -64,9 +73,9 @@ export function meta(c: Certificate) {
 }
 export function view(c: Certificate) {
   return {
-    ...meta(c),
+    ...(stampOnly(c) ? { stampOnly: true } : meta(c)),
     code: c.code,
-    url: c.url,
+    url: verificationUrl(c.code),
     status: status(c),
     dimensions: c.dimensions,
     placement: c.placement,
@@ -82,6 +91,7 @@ export function view(c: Certificate) {
 export function publicView(c: Certificate | null) {
   if (!c || c.state === "Draft") return { status: "Not Found" };
   if (status(c) !== "Active") return { status: status(c) };
+  if (stampOnly(c)) return { status: "Valid", code: c.code };
   const {
     name,
     title,
@@ -138,16 +148,30 @@ export async function allocate<T>(
 export async function register(
   a: Actor,
   data: Buffer,
-  m: Meta,
+  m: Meta | undefined,
   batch?: string,
   filename?: string,
 ) {
-  ensure(await db.kind.findUnique({ where: { name: m.type } }), "Unknown type");
+  ensure(m || !batch || filename, "Filename required");
+  // Existing required text columns stay empty when the document has no transcribed metadata.
+  const fields = m
+    ? values(m)
+    : {
+        name: "",
+        title: "",
+        issued: "",
+        type: "Other",
+        extra: { stampOnly: true },
+      };
+  ensure(
+    await db.kind.findUnique({ where: { name: fields.type } }),
+    "Unknown type",
+  );
   const d = await processFile("inspect", data);
   if (batch) {
     const b = await db.batch.findUniqueOrThrow({
       where: { key: batch },
-      include: { layout: true },
+      select: { confirmed: true, owner: true, layout: true },
     });
     ensure(
       !b.confirmed &&
@@ -159,13 +183,13 @@ export async function register(
   }
   const original = await put("original", data);
   try {
-    return await allocate(m.issued.slice(0, 4), async (code) => {
-      const url = env.VERIFY_ORIGIN + "/verify/" + code;
+    return await allocate((m?.issued ?? today()).slice(0, 4), async (code) => {
+      const url = verificationUrl(code);
       await qr(url);
       return db.$transaction(async (t) => {
         const c = await t.certificate.create({
           data: {
-            ...values(m),
+            ...fields,
             preparer: a.id,
             batch,
             filename,
@@ -203,13 +227,14 @@ export async function finalize(
       "Preset mismatch",
     );
   }
-  meta(c);
+  if (!stampOnly(c)) meta(c);
   const output = await processFile(
     "stamp",
     await get(c.original, c.originalHash),
     c.code,
-    c.url,
+    verificationUrl(c.code),
     p,
+    p.recipient ? c.name : undefined,
   );
   const final = await put("final", output);
   try {
@@ -218,6 +243,7 @@ export async function finalize(
         where: { code: c.code, state: "Draft", revision: c.revision },
         data: {
           preparer: a.id,
+          url: verificationUrl(c.code),
           placement: p,
           preset,
           final,
@@ -227,7 +253,15 @@ export async function finalize(
           error: null,
         },
       });
-      await audit(t, a, "Metadata confirmed and stamped", c.code, preset);
+      await audit(
+        t,
+        a,
+        stampOnly(c)
+          ? "Placement confirmed and stamped"
+          : "Metadata confirmed and stamped",
+        c.code,
+        preset,
+      );
       return updated;
     });
   } catch (e) {
@@ -258,10 +292,15 @@ export async function transition(
       "Requires another approver",
       403,
     );
-    ensure(!warning(layout.parse(c.placement), dimensions.parse(c.dimensions)));
+    ensure(
+      !warning(
+        printedLayout.parse(c.placement),
+        dimensions.parse(c.dimensions),
+      ),
+    );
     data.state = "Active";
     data.snapshot = {
-      ...meta(c),
+      ...(stampOnly(c) ? { stampOnly: true } : meta(c)),
       code: c.code,
       url: c.url,
       placement: c.placement,
@@ -276,7 +315,7 @@ export async function transition(
         where: { code: codeSchema.parse(detail) },
       });
       ensure(
-        other.issued >= c.issued &&
+        (stampOnly(other) || stampOnly(c) || other.issued >= c.issued) &&
           other.code !== c.code &&
           status(other) === "Active",
         "Choose another valid certificate",

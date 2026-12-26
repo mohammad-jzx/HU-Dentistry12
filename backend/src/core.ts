@@ -30,6 +30,12 @@ if (
       !new URL(env.DATABASE_URL).password))
 )
   throw Error("Invalid origin or credentials");
+export const verificationUrl = (code: string) =>
+  (!prod && env.VERIFY_ORIGIN === "https://example.invalid"
+    ? env.ORIGIN
+    : env.VERIFY_ORIGIN) +
+  "/verify/" +
+  code;
 const staffUrl = new URL(env.ORIGIN);
 staffUrl.hostname = "admin." + staffUrl.hostname;
 export const staffOrigin = staffUrl.origin;

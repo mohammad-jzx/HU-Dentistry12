@@ -1,8 +1,8 @@
+import { ask } from "./dialogs";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { isAxiosError } from "axios";
+import { GroupUpload, uploadGroup, sources } from "./GroupUpload";
 import {
-  message,
   Button,
   api,
   base,
@@ -15,10 +15,15 @@ import {
 } from "./common";
 import type { Preset } from "./Stamp";
 import type { Meta } from "../../shared/rules";
-type Batch = { key: string; created: string; _count: { records: number } };
+type Batch = {
+  records: { title: string }[];
+  key: string;
+  created: string;
+  _count: { records: number };
+};
 type Item = {
   filename: string;
-  metadata: Meta;
+  metadata?: Meta;
   code?: string;
   state?: string;
   error?: string;
@@ -31,9 +36,15 @@ export function BatchList() {
       <Notice busy={q.isLoading} error={q.error} />
       {!q.data?.length && "—"}
       {q.data?.map((b) => (
-        <div className="row" key={b.key}>
-          <Link to={"/admin/bulk/" + b.key}>{b.key}</Link>
-          {b.created.slice(0, 10)} · {b._count.records}
+        <div className="batch-entry" key={b.key}>
+          <Link to={"/admin/bulk/" + b.key}>
+            {b.records[0]?.title || t("Completed files", "ملفات جاهزة")} ·{" "}
+            {b.key.slice(0, 6)}
+          </Link>
+          <span>
+            {b.created.slice(0, 10)} · {b._count.records}{" "}
+            {t("certificates", "شهادة")}
+          </span>
         </div>
       ))}
     </div>
@@ -44,76 +55,98 @@ export function Bulk({ user }: { user: User }) {
     nav = useNavigate(),
     a = useAction(),
     write = user.grants.includes("write"),
+    [page, setPage] = useState(0),
     [done, count] = useState(0);
   const presets = useData<Preset[]>("/presets"),
     path = "/batches/" + id,
-    q = useData<{ confirmed: boolean; items: Item[]; preset: string }>(
-      id ? path : "",
-      id ? 4000 : undefined,
-    );
+    q = useData<{
+      template: boolean;
+      confirmed: boolean;
+      items: Item[];
+      preset: string;
+    }>(id ? path : "", id ? 4000 : undefined);
   if (!id)
     return (
       <>
         {write && (
-          <form
-            className="panel"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const body = new FormData(e.currentTarget);
-              const common = Object.fromEntries(
-                ["title", "type", "issued"]
-                  .filter((k) => body.get(k))
-                  .map((k) => [k, body.get(k)]),
-              );
-              body.set("common", JSON.stringify(common));
-              a.run(async () =>
-                nav(
-                  "/admin/bulk/" + (await api.post("/batches", body)).data.key,
-                ),
-              );
-            }}
-          >
-            <a href={base + "/template"}>
-              {t("Download CSV template", "تحميل نموذج CSV")}
-            </a>
-            <div className="gridFields">
-              <label>
-                CSV / XLSX
-                <input name="file" type="file" accept=".csv,.xlsx" required />
-              </label>
-              <label>
-                {t("Preset", "الإعداد")}
-                <select name="preset" required>
-                  <option value="">—</option>
-                  {presets.data?.map((p) => (
-                    <option key={p.key} value={p.key}>
-                      {p.name} v{p.version}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <details>
+          <>
+            <GroupUpload />
+            <details className="panel">
               <summary>
                 {t(
-                  "Shared defaults for blank cells",
-                  "القيم المشتركة للخلايا الفارغة",
+                  "Import with spreadsheet (optional)",
+                  "استيراد مع جدول بيانات (اختياري)",
                 )}
               </summary>
-              <div className="gridFields">
-                {["title", "type", "issued"].map((k) => (
-                  <label key={k}>
-                    {label(k)}
-                    <input name={k} type={k === "issued" ? "date" : "text"} />
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const body = new FormData(e.currentTarget);
+                  const common = Object.fromEntries(
+                    ["title", "type", "issued"]
+                      .filter((k) => body.get(k))
+                      .map((k) => [k, body.get(k)]),
+                  );
+                  body.set("common", JSON.stringify(common));
+                  a.run(async () =>
+                    nav(
+                      "/admin/bulk/" +
+                        (await api.post("/batches", body)).data.key,
+                    ),
+                  );
+                }}
+              >
+                <a href={base + "/template"}>
+                  {t("Download CSV template", "تحميل نموذج CSV")}
+                </a>
+                <div className="gridFields">
+                  <label>
+                    CSV / XLSX
+                    <input
+                      name="file"
+                      type="file"
+                      accept=".csv,.xlsx"
+                      required
+                    />
                   </label>
-                ))}
-              </div>
+                  <label>
+                    {t("Preset", "الإعداد")}
+                    <select name="preset" required>
+                      <option value="">—</option>
+                      {presets.data?.map((p) => (
+                        <option key={p.key} value={p.key}>
+                          {p.name} v{p.version}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <details>
+                  <summary>
+                    {t(
+                      "Shared defaults for blank cells",
+                      "القيم المشتركة للخلايا الفارغة",
+                    )}
+                  </summary>
+                  <div className="gridFields">
+                    {["title", "type", "issued"].map((k) => (
+                      <label key={k}>
+                        {label(k)}
+                        <input
+                          name={k}
+                          type={k === "issued" ? "date" : "text"}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </details>
+                {a.notice}
+                <Button disabled={a.busy}>
+                  {t("Review matches", "مراجعة التطابق")}
+                </Button>
+              </form>
             </details>
-            {a.notice}
-            <Button disabled={a.busy}>
-              {t("Review matches", "مراجعة التطابق")}
-            </Button>
-          </form>
+          </>
         )}
         <BatchList />
       </>
@@ -122,9 +155,9 @@ export function Bulk({ user }: { user: User }) {
   const { items, confirmed } = q.data,
     missing = items.filter((i) => !i.code),
     finished = items.filter((i) => i.state && i.state !== "Draft").length;
-  function submit(action: string) {
+  async function submit(action: string) {
     if (
-      confirm(
+      await ask(
         t(
           "Have you reviewed every document, filename, recipient and preset?",
           "هل راجعت جميع المستندات والأسماء والبيانات والمواضع؟",
@@ -136,10 +169,36 @@ export function Bulk({ user }: { user: User }) {
   return (
     <div className="panel">
       <p>
-        {t("Preset", "الإعداد")} ·{" "}
-        {presets.data?.find((p) => p.key === q.data?.preset)?.name}{" "}
-        {q.data.preset}
+        {q.data.template ? (
+          <strong>
+            {items[0]?.metadata?.title} · {t("From template", "إصدار من قالب")}
+          </strong>
+        ) : !items[0]?.metadata ? (
+          t("Shared positions", "مواضع موحّدة")
+        ) : (
+          <>
+            {t("Preset", "الإعداد")} ·{" "}
+            {presets.data?.find((p) => p.key === q.data?.preset)?.name}{" "}
+            {q.data.preset}
+          </>
+        )}
       </p>
+      {q.data.template && (
+        <p>
+          {finished < items.length
+            ? t(
+                "Generating certificates in the background. You may leave this page.",
+                "يجري إنشاء الشهادات في الخلفية. يمكنك مغادرة الصفحة.",
+              )
+            : items.some((i) => i.state === "Pending")
+              ? t(
+                  "Review and activate the certificates to enable public verification.",
+                  "راجع الشهادات وفعّلها لإتاحة التحقق العام.",
+                )
+              : null}
+        </p>
+      )}
+      <progress value={finished} max={items.length} />
       <p>
         {finished}/{items.length} {t("processed", "معالجة")} · {missing.length}{" "}
         {t("missing", "مفقود")} · {items.filter((i) => i.error).length}{" "}
@@ -153,11 +212,19 @@ export function Bulk({ user }: { user: User }) {
             type="file"
             multiple
             onChange={(e) => {
-              const files = Array.from(e.target.files || []);
+              const selected = Array.from(e.target.files || []);
+              e.target.value = "";
               a.run(async () => {
+                const files =
+                  selected.length === 1 &&
+                  items.some((i) => i.filename === selected[0].name)
+                    ? selected
+                    : await sources(selected);
+                const wanted = new Set(missing.map((i) => i.filename)),
+                  known = new Set(items.map((i) => i.filename));
                 if (
                   new Set(files.map((f) => f.name)).size !== files.length ||
-                  files.some((f) => !missing.some((i) => i.filename === f.name))
+                  files.some((f) => !known.has(f.name))
                 )
                   throw Error(
                     t(
@@ -166,27 +233,12 @@ export function Bulk({ user }: { user: User }) {
                     ),
                   );
                 count(0);
-                for (const file of files) {
-                  const body = new FormData();
-                  body.append("file", file);
-                  for (let attempt = 0; ; attempt++) {
-                    try {
-                      await api.post(path + "/upload", body);
-                      break;
-                    } catch (error) {
-                      if (
-                        !isAxiosError(error) ||
-                        error.response?.status !== 429 ||
-                        attempt > 1
-                      )
-                        throw Error(file.name + " · " + message(error));
-                      await new Promise((resolve) =>
-                        setTimeout(resolve, 61000),
-                      );
-                    }
-                  }
-                  count((n) => n + 1);
-                }
+                const errors = await uploadGroup(
+                  path,
+                  files.filter((f) => wanted.has(f.name)),
+                  () => count((n) => n + 1),
+                );
+                if (errors.length) throw Error(errors.join(" · "));
               });
             }}
           />
@@ -195,11 +247,15 @@ export function Bulk({ user }: { user: User }) {
       <div className="scroll">
         <table>
           <tbody>
-            {items.map((i) => (
+            {items.slice(page * 50, page * 50 + 50).map((i) => (
               <tr key={i.filename}>
                 <td>{i.filename}</td>
-                <td>{i.metadata.name}</td>
-                <td>{i.metadata.title}</td>
+                {i.metadata && (
+                  <>
+                    <td>{i.metadata.name}</td>
+                    <td>{i.metadata.title}</td>
+                  </>
+                )}
                 <td>
                   {i.code ? (
                     <Link to={"/admin/records/" + i.code}>{i.code}</Link>
@@ -207,12 +263,31 @@ export function Bulk({ user }: { user: User }) {
                     "—"
                   )}
                 </td>
-                <td>{i.error || label(i.state || "")}</td>
+                <td>
+                  {i.error ||
+                    (i.state ? label(i.state) : t("Missing", "مفقود"))}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {items.length > 50 && (
+        <div className="row">
+          <Button disabled={!page} onClick={() => setPage(page - 1)}>
+            {t("Previous", "السابق")}
+          </Button>
+          <bdi>
+            {page + 1} / {Math.ceil(items.length / 50)}
+          </bdi>
+          <Button
+            disabled={(page + 1) * 50 >= items.length}
+            onClick={() => setPage(page + 1)}
+          >
+            {t("Next", "التالي")}
+          </Button>
+        </div>
+      )}
       {a.notice}
       <div className="row">
         {write && finished < items.length && (
@@ -235,7 +310,9 @@ export function Bulk({ user }: { user: User }) {
         {user.grants.includes("files") &&
           items.every((i) => i.state === "Active") && (
             <>
-              <a href={base + path + "/export"}>ZIP</a>
+              <a href={base + path + "/export"}>
+                {t("Download certificates", "تحميل الشهادات")} · ZIP
+              </a>
               <a href={base + path + "/export?format=csv"}>CSV</a>
             </>
           )}

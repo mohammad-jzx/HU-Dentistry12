@@ -1,5 +1,5 @@
 import { checkWorkbook } from "./archive";
-import { inspect, stamp } from "./documents";
+import { inspect, stamp, previewImage } from "./documents";
 import { parse } from "csv-parse/sync";
 import Excel from "exceljs";
 import type { Layout } from "../../shared/rules";
@@ -40,20 +40,24 @@ process.once(
     code,
     url,
     p,
+    recipient,
   }: {
     data: Buffer;
     task: string;
     code: string;
     url: string;
     p: Layout;
+    recipient?: string;
   }) => {
     try {
       const value =
-        task === "sheet"
-          ? await rows(data)
-          : task === "stamp"
-            ? await stamp(data, code, url, p)
-            : await inspect(data);
+        task === "preview"
+          ? await previewImage(data)
+          : task === "sheet"
+            ? await rows(data)
+            : task === "stamp"
+              ? await stamp(data, code, url, p, recipient)
+              : await inspect(data);
       process.send!({ value });
     } catch (e) {
       process.send!({

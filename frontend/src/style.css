@@ -320,6 +320,28 @@ footer {
   color: var(--wine);
 }
 .result .success {
+  border: 1px solid #bce4ce;
+  background: #effbf4;
+  padding: 15px 20px;
+  border-radius: 12px;
+  margin: 0 0 18px;
+}
+.verified-image {
+  display: grid;
+  place-items: center;
+  background: #f5f3f1;
+  border-radius: 12px;
+  padding: clamp(6px, 1.7vw, 22px);
+  margin-bottom: 18px;
+  min-height: 120px;
+}
+.verified-image img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  box-shadow: 0 4px 16px #32161714;
+}
+.result .success {
   color: #166747;
 }
 dl,
@@ -585,27 +607,237 @@ tr:hover {
   background: linear-gradient(120deg, #970f20, #710711);
 }
 .staff-background {
-  background:
-    linear-gradient(120deg, rgba(90, 4, 14, 0.94), rgba(154, 10, 24, 0.73)),
-    url(/faculty.png) center/cover;
+  position: relative;
+  isolation: isolate;
   display: grid;
-  place-items: center;
-  padding: 36px 0;
+  align-items: center;
+  background: #861323;
+  padding: clamp(32px, 6vh, 80px) 0;
+}
+.staff-background::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(
+      90deg,
+      #740719 0%,
+      #861021ee 20%,
+      #86102193 47%,
+      #86102118 80%,
+      transparent
+    ),
+    url(/faculty.png) center 65% / cover no-repeat;
+}
+[dir="rtl"] .staff-background::before {
+  background-image:
+    linear-gradient(
+      270deg,
+      #740719 0%,
+      #861021ee 20%,
+      #86102193 47%,
+      #86102118 80%,
+      transparent
+    ),
+    url(/faculty.png);
+}
+.staff-shell {
+  width: min(1080px, 88%);
+  margin: auto;
 }
 .staff-background .login {
   margin: 0;
-  border-top: 5px solid var(--wine);
-  padding: clamp(22px, 4vw, 38px);
-  box-shadow: 0 12px 46px #3704084d;
+  width: min(430px, 100%);
+  border: 0;
+  border-radius: 18px;
+  padding: clamp(24px, 3vw, 40px);
+  box-shadow: 0 18px 60px #37040838;
 }
-.login h2 {
-  color: var(--deep-red);
+.portal-kicker {
+  font-size: 14px;
+  color: var(--wine);
+  font-weight: 600;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.portal-kicker:before {
+  content: "";
+  width: 24px;
+  height: 2px;
+  background: var(--wine);
+}
+.login h1 {
+  font-size: 34px;
   font-weight: 700;
+  margin: 10px 0 6px;
+  color: #37171a;
+}
+.login p:not([role]) {
+  font-size: 15px;
+  color: #69595a;
+  margin-bottom: 26px;
+}
+.login-field label {
+  margin: 18px 0 5px;
+}
+.login-input {
+  position: relative;
+}
+.login-input input {
+  height: 48px;
+  padding-inline-end: 50px;
+}
+.reveal {
+  position: absolute;
+  inset-inline-end: 3px;
+  top: 3px;
+  padding: 0 11px;
+  color: #6e5559;
+  display: grid;
+  place-items: center;
+}
+.reveal:hover {
+  color: var(--wine);
 }
 .login .primary {
+  height: 49px;
   width: 100%;
-  margin-top: 8px;
+  margin-top: 24px;
+  gap: 12px;
   font-size: 16px;
+}
+@media (max-width: 720px) {
+  .staff-background {
+    align-items: end;
+    padding-top: 140px;
+  }
+  .staff-background::before,
+  [dir="rtl"] .staff-background::before {
+    background:
+      linear-gradient(180deg, #82081910, #820819 87%),
+      url(/faculty.png) center 60% / auto 62% no-repeat;
+    background-position:
+      center,
+      center -58px;
+  }
+  .staff-background .login {
+    margin: auto;
+  }
+  .staff-shell {
+    width: 92%;
+  }
+}
+.dashboard-start {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  border-inline-start: 4px solid var(--wine);
+}
+.dashboard-start p {
+  color: #69595a;
+}
+.upload-card {
+  max-width: 850px;
+  margin: 0 auto;
+  text-align: center;
+  padding: clamp(20px, 4vw, 46px);
+}
+.upload-card h2 {
+  margin-bottom: 10px;
+}
+.upload-card p:not([role]),
+.placement-tools p {
+  color: #69595a;
+}
+.upload-zone {
+  position: relative;
+  border-radius: 14px;
+  border: 2px dashed #d6afb3;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  background: #fff9f8;
+  color: var(--wine);
+  padding: 52px 14px;
+  margin: 28px 0;
+  cursor: pointer;
+}
+.upload-zone.hovering,
+.upload-zone:hover,
+.upload-zone:focus-within {
+  background: #fff0ef;
+  border-color: var(--wine);
+}
+.upload-zone strong {
+  color: #42242a;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.upload-zone span {
+  background: white;
+  border: 1px solid #ddbcbf;
+  padding: 8px 18px;
+  border-radius: 7px;
+}
+.upload-zone input {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  cursor: pointer;
+}
+.upload-card progress {
+  width: 100%;
+  accent-color: var(--wine);
+}
+.upload-card .primary {
+  min-height: 48px;
+  padding: 12px 26px;
+}
+.stamp-file {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.stamp-file strong {
+  color: var(--wine);
+  font-family: monospace;
+  font-size: 15px;
+}
+.stamp-file span {
+  color: #69595a;
+  font-size: 14px;
+}
+.placement-tools {
+  border-block: 1px solid #ecdfdd;
+  margin-top: 14px;
+  padding-bottom: 12px;
+}
+.placement-tools p {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 15px;
+}
+.placement-tools p svg {
+  flex: none;
+}
+.stamp-settings summary {
+  cursor: pointer;
+  color: var(--wine);
+  padding: 10px 0;
+}
+.placing .konvajs-content {
+  cursor: crosshair;
+  touch-action: none;
 }
 .login input {
   margin-top: 6px;
@@ -691,6 +923,19 @@ tr:hover {
     padding: 8px 12px;
     gap: 6px;
   }
+}
+.panel progress {
+  width: 100%;
+  accent-color: var(--primary, #a71930);
+  height: 14px;
+}
+.group-sample,
+.group-note,
+.batch-progress {
+  overflow-wrap: anywhere;
+}
+.batch-progress ul {
+  max-height: 16rem;
 }
 @media (max-width: 380px) {
   .entry {

@@ -19,7 +19,7 @@ export const labels: Record<string, string> = {
   Approver: "مسؤول اعتماد",
   Super: "مدير عام",
   Auditor: "مدقق",
-  name: "الاسم بالإنجليزية",
+  name: "اسم المستفيد",
   arabic: "الاسم بالعربية",
   title: "عنوان الشهادة",
   type: "نوع الشهادة",
@@ -49,7 +49,8 @@ export const labels: Record<string, string> = {
   "This month": "هذا الشهر",
   Valid: "صالحة",
   "Not Found": "غير موجودة",
-  login: "المستخدم",
+  filename: "اسم الملف",
+  login: "اسم المستخدم",
   password: "كلمة المرور",
   token: "رمز المصادقة",
   state: "الحالة",
@@ -70,7 +71,7 @@ export const label = (k: string) =>
     : (
         {
           q: "Name or ID",
-          name: "Full name (English)",
+          name: "Recipient name",
           arabic: "Full name (Arabic)",
           issued: "Issue date",
           expires: "Expiration date",
@@ -90,8 +91,14 @@ const errors: Record<string, string> = {
   "Too many requests": "طلبات كثيرة. حاول لاحقاً",
   "Requires another approver": "يجب أن يعتمد الشهادة موظف آخر",
   "Invalid placement": "موضع غير صالح",
+  "Choose an XLSX or CSV under 2 MB":
+    "اختر ملف XLSX أو CSV بحجم لا يتجاوز ٢ ميغابايت",
+  "Check sheet size": "تحقق من عدد الصفوف والأعمدة في الجدول",
+  "Maximum 2000 names": "الحد الأقصى ٢٠٠٠ اسم",
+  "Select a PDF with 2–2,000 pages":
+    "اختر ملف PDF يحتوي على صفحتين إلى ٢٠٠٠ صفحة أو اختر عدة ملفات",
   "Outside document": "خارج حدود المستند",
-  "Overlapping stamps": "الرقم والرمز متداخلان",
+  "Overlapping stamps": "المواضع متداخلة، باعد بين العناصر",
   "QR too small": "الرمز صغير جداً",
   "Invalid, encrypted or unsupported document":
     "المستند غير صالح أو مشفر أو غير مدعوم",

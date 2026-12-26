@@ -14,7 +14,7 @@ npm.cmd run worker
 npm.cmd run dev
 ```
 
-Open [the local portal](http://localhost:5173/) or [staff login](http://admin.localhost:5173/). The verification URL uses https://example.invalid for safety. Test /verify/{code} locally. QR codes issued in development intentionally have no live destination.
+Open [the local portal](http://localhost:5173/) or [staff login](http://admin.localhost:5173/). New QR codes use the local portal at /verify/{code} when VERIFY_ORIGIN is the example.invalid placeholder in development. A phone opening localhost points to itself. Use a deployed, approved HTTPS portal for cross-device verification. Existing printed codes keep their original destinations. Anyone with an active unexpired code can view an image of its final document.
 
 ## Fresh checkout
 

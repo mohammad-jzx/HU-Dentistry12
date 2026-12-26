@@ -6,6 +6,7 @@ import {
   Route,
   Link,
   useNavigate,
+  useLocation,
   useParams,
   Navigate,
 } from "react-router-dom";
@@ -21,7 +22,7 @@ import {
   FileCheck2,
   CircleAlert,
 } from "lucide-react";
-import { t, ar, useData, Facts, label, Button, Notice } from "./common";
+import { base, t, ar, useData, Facts, label, Button, Notice } from "./common";
 import { codeSchema } from "../../shared/rules";
 import "./style.css";
 const staff = import.meta.env.DEV
@@ -70,13 +71,16 @@ function Header() {
   );
 }
 function Portal() {
+  const location = useLocation();
   const nav = useNavigate(),
     { code } = useParams(),
     [error, set] = useState("");
+  const [edited, edit] = useState(false);
   const [scanning, scan] = useState(false);
   const verify = (id: string) => {
     scan(false);
     set("");
+    edit(false);
     client.removeQueries({ queryKey: ["/public/verify/" + id] });
     nav("/verify/" + id);
   };
@@ -123,8 +127,13 @@ function Portal() {
                 id="code"
                 name="code"
                 dir="ltr"
-                key={code}
-                defaultValue={code}
+                key={location.key}
+                onChange={(e) =>
+                  edit(
+                    e.target.value.trim().toUpperCase() !== code?.toUpperCase(),
+                  )
+                }
+                defaultValue={code?.toUpperCase()}
                 placeholder="HU-DENT-YYYY-XXXXXXXXXXXXXXXX"
                 autoComplete="off"
                 required
@@ -162,7 +171,7 @@ function Portal() {
           </Suspense>
         )}
         {code ? (
-          <Result code={code} />
+          !edited && <Result key={location.key} code={code} />
         ) : (
           <section className="guide">
             <h2>
@@ -212,6 +221,40 @@ function Portal() {
     </main>
   );
 }
+function CertificateImage({ code }: { code: string }) {
+  const [state, set] = useState("loading"),
+    [attempt, retry] = useState(0);
+  return (
+    <figure className="verified-image">
+      {state === "loading" && <Notice busy />}
+      {state === "error" ? (
+        <div role="alert">
+          {t(
+            "Could not display the certificate. Check its status again.",
+            "تعذّر عرض الشهادة. أعد التحقق من حالتها.",
+          )}{" "}
+          <Button
+            variant="outline"
+            onClick={() => {
+              set("loading");
+              retry(attempt + 1);
+            }}
+          >
+            {t("Retry", "إعادة المحاولة")}
+          </Button>
+        </div>
+      ) : (
+        <img
+          key={attempt}
+          src={base + "/public/verify/" + code + "/image"}
+          alt={t("Verified certificate", "الشهادة الموثّقة") + " " + code}
+          onLoad={() => set("ready")}
+          onError={() => set("error")}
+        />
+      )}
+    </figure>
+  );
+}
 function Result({ code }: { code: string }) {
   const valid = codeSchema.safeParse(code);
   const q = useData<Record<string, string>>(
@@ -228,33 +271,19 @@ function Result({ code }: { code: string }) {
           <h2 className={ok ? "success" : ""}>
             {ok ? <ShieldCheck /> : <CircleAlert />}
             {ok
-              ? t(
-                  "Certificate Successfully Verified",
-                  "تم التحقق من الشهادة بنجاح",
-                )
+              ? t("Valid certificate", "الشهادة سارية وصحيحة")
               : label(status)}
           </h2>
           {ok ? (
             <>
+              <CertificateImage code={rest.code} />
               <p>
                 {t(
-                  "This certificate has been verified against the official records of the Faculty of Dentistry at The Hashemite University.",
-                  "تم التحقق من هذه الشهادة بمطابقتها مع السجلات الرسمية لكلية طب الأسنان في الجامعة الهاشمية.",
+                  "Compare this official copy with the certificate you received.",
+                  "طابق هذه النسخة الرسمية مع الشهادة التي بحوزتك.",
                 )}
               </p>
               <Facts data={rest} />
-              <strong>
-                {t(
-                  "Please compare the certificate holder's name, certificate title, and relevant dates displayed here with the presented certificate.",
-                  "يرجى مقارنة اسم حامل الشهادة وعنوان الشهادة والتواريخ المعروضة هنا بالشهادة المقدمة.",
-                )}
-              </strong>
-              <p>
-                {t(
-                  "A valid ID alone cannot authenticate every detail on a document.",
-                  "الرقم الصحيح وحده لا يثبت صحة كل تفاصيل المستند.",
-                )}
-              </p>
             </>
           ) : (
             <p>

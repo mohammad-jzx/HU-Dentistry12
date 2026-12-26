@@ -1,5 +1,7 @@
+import { ask, entry, inform } from "./dialogs";
 import { lazy, Suspense, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { CloudUpload, FileCheck2, ArrowRight } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { fields, metadata } from "../../shared/rules";
 import {
@@ -17,19 +19,91 @@ import {
 import type { RecordData, Preset } from "./Stamp";
 const Stamp = lazy(() => import("./Stamp"));
 export const keys = Object.keys(fields);
-export function Registration({ user, c }: { user: User; c?: RecordData }) {
+export function Registration() {
   const nav = useNavigate(),
-    action = useAction(),
-    [file, set] = useState<File>(),
-    [progress, report] = useState(0);
+    action = useAction();
+  const [file, set] = useState<File>(),
+    [progress, report] = useState(0),
+    [hover, highlight] = useState(false);
+  function selectFile(f?: File) {
+    if (f && !action.busy) {
+      set(f);
+      report(0);
+    }
+  }
+  return (
+    <form
+      className="panel upload-card"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!file || action.busy) return;
+        action.run(async () => {
+          const body = new FormData();
+          body.append("file", file);
+          const result = await api.post("/certificates", body, {
+            onUploadProgress: (e) =>
+              report(Math.round((e.progress || 0) * 100)),
+          });
+          nav("/admin/records/" + result.data.code);
+        });
+      }}
+    >
+      <h2>{t("Upload a finished certificate", "رفع الشهادة الجاهزة")}</h2>
+      <p>
+        {t(
+          "Your verification ID and QR code will be generated automatically. You choose where each goes.",
+          "بنولّد رقم التحقق ورمز QR تلقائياً. أنت بتختار مكان كل واحد على الشهادة.",
+        )}
+      </p>
+      <label
+        className={"upload-zone" + (hover ? " hovering" : "")}
+        onDragOver={(e) => {
+          e.preventDefault();
+          highlight(true);
+        }}
+        onDragLeave={() => highlight(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          highlight(false);
+          selectFile(e.dataTransfer.files[0]);
+        }}
+      >
+        {file ? <FileCheck2 size={38} /> : <CloudUpload size={38} />}
+        <strong dir="auto">
+          {file
+            ? file.name
+            : t("Drop a certificate here", "اسحب الشهادة وأفلتها هنا")}
+        </strong>
+        <small dir="ltr">
+          {file
+            ? (file.size / 1048576).toFixed(2) + " MB"
+            : "PDF · PNG · JPG · JPEG"}
+        </small>
+        <span>
+          {file
+            ? t("Change file", "تغيير الملف")
+            : t("Choose file", "اختيار ملف")}
+        </span>
+        <input
+          type="file"
+          disabled={action.busy}
+          accept=".pdf,.jpg,.jpeg,.png"
+          onChange={(e) => selectFile(e.target.files?.[0])}
+        />
+      </label>
+      {action.busy && <progress max={100} value={progress} />}
+      {action.notice}
+      <Button disabled={!file || action.busy}>
+        {t("Upload & position stamps", "رفع وتحديد المواضع")}
+        <ArrowRight className="rtl:rotate-180" size={18} />
+      </Button>
+    </form>
+  );
+}
+function EditMetadata({ user, c }: { user: User; c: RecordData }) {
+  const action = useAction();
   const { register, handleSubmit, watch } = useForm<Record<string, string>>({
-    defaultValues: c
-      ? Object.fromEntries(keys.map((k) => [k, String(c[k] || "")]))
-      : {
-          institution: "The Hashemite University",
-          faculty: "Faculty of Dentistry",
-          type: user.kinds[0],
-        },
+    defaultValues: Object.fromEntries(keys.map((k) => [k, String(c[k] || "")])),
   });
   const type = watch("type");
   return (
@@ -48,52 +122,13 @@ export function Registration({ user, c }: { user: User; c?: RecordData }) {
                 .map((i) => label(String(i.path[0])) + " " + i.message)
                 .join(" · "),
             );
-          if (c)
-            return api.patch("/certificates/" + c.code, {
-              metadata: m.data,
-              revision: c.revision,
-            });
-          if (!file) throw Error(t("Choose a document", "اختر مستنداً"));
-          const body = new FormData();
-          body.append("file", file);
-          body.append("metadata", JSON.stringify(m.data));
-          const result = await api.post("/certificates", body, {
-            onUploadProgress: (e) =>
-              report(Math.round((e.progress || 0) * 100)),
+          return api.patch("/certificates/" + c.code, {
+            metadata: m.data,
+            revision: c.revision,
           });
-          nav("/admin/records/" + result.data.code);
         }),
       )}
     >
-      {!c && (
-        <div
-          className="drop"
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            set(e.dataTransfer.files[0]);
-          }}
-        >
-          <label>
-            {t(
-              "Drop a finished certificate here or choose a file",
-              "اسحب الشهادة المكتملة هنا أو اختر ملفاً",
-            )}{" "}
-            · PDF / PNG / JPEG
-            <input
-              type="file"
-              accept=".pdf,.png,.jpg,.jpeg"
-              onChange={(e) => set(e.target.files?.[0])}
-            />
-          </label>
-          {file && (
-            <small>
-              {file.name} · {(file.size / 1048576).toFixed(2)} MB
-            </small>
-          )}
-          {action.busy && <progress max={100} value={progress} />}
-        </div>
-      )}
       <div className="gridFields">
         {keys.map((k) => {
           const required =
@@ -143,9 +178,7 @@ export function Registration({ user, c }: { user: User; c?: RecordData }) {
       </div>
       {action.notice}
       <Button disabled={action.busy}>
-        {c
-          ? t("Save changes", "حفظ التغييرات")
-          : t("Register & position stamps", "تسجيل وتحديد المواضع")}
+        {t("Save changes", "حفظ التغييرات")}
       </Button>
     </form>
   );
@@ -164,6 +197,78 @@ export function Records({
   const path =
     "/certificates?page=" + page + (state ? "&state=" + state : "") + filters;
   const q = useData<{ items: RecordData[]; count: number }>(path);
+  const all = useAction(),
+    [progress, update] = useState("");
+  function activateAll() {
+    all.run(async () => {
+      update("");
+      const { eligible, skipped } = (
+        await api.get("/pending/selection?" + filters.slice(1))
+      ).data as {
+        eligible: { code: string; revision: number }[];
+        skipped: number;
+      };
+      if (!eligible.length) {
+        await inform(
+          t(
+            "No eligible certificates. Expired certificates and records requiring another approver are excluded.",
+            "لا توجد شهادات مؤهلة. تُستثنى الشهادات المنتهية والتي تتطلب اعتماد موظف آخر.",
+          ),
+        );
+        return;
+      }
+      const title =
+        t("Activate all", "تفعيل الكل") + " (" + eligible.length + ")";
+      if (
+        !(await ask(
+          t(
+            "Activate all eligible certificates across every page of the current results? Their images will be available through public verification. Excluded: ",
+            "هل تريد تفعيل جميع الشهادات المؤهلة في كل صفحات نتائج البحث الحالية؟ ستظهر صورها عند التحقق العام. عدد المستثناة ",
+          ) + skipped,
+          title,
+          t("Activate pending certificates", "تفعيل الشهادات المعلّقة"),
+        ))
+      )
+        return;
+      let activated = 0,
+        failed = 0;
+      try {
+        for (let start = 0; start < eligible.length; start += 50) {
+          update(
+            t("Activating", "جارٍ التفعيل") +
+              " " +
+              start +
+              " / " +
+              eligible.length,
+          );
+          const { data } = await api.post("/pending/activate", {
+            confirmed: true,
+            items: eligible.slice(start, start + 50),
+          });
+          activated += data.activated;
+          failed += data.failed.length;
+        }
+      } finally {
+        update(
+          t("Activated", "تم تفعيل") +
+            " " +
+            activated +
+            " / " +
+            eligible.length +
+            " · " +
+            t("Excluded", "مستثناة") +
+            " " +
+            skipped +
+            " · " +
+            t("Failed", "تعذّر تفعيلها") +
+            " " +
+            failed,
+        );
+        set(1);
+        await q.refetch();
+      }
+    });
+  }
   return (
     <>
       {!recent && (
@@ -182,43 +287,49 @@ export function Records({
             );
           }}
         >
-          <div className="gridFields">
-            {[
-              "q",
-              "type",
-              "qualification",
-              "graduation",
-              "issued",
-              "batch",
-              ...(state ? [] : ["state"]),
-            ].map((k) => (
-              <label key={k}>
-                {label(k)}
-                {["type", "state"].includes(k) ? (
-                  <select name={k}>
-                    <option value="">—</option>
-                    {(k === "type"
-                      ? user.kinds
-                      : [
-                          "Draft",
-                          "Pending",
-                          "Active",
-                          "Expired",
-                          "Revoked",
-                          "Replaced",
-                        ]
-                    ).map((v) => (
-                      <option key={v} value={v}>
-                        {label(v)}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input type={k === "issued" ? "date" : "text"} name={k} />
-                )}
-              </label>
-            ))}
-          </div>
+          <label>
+            {label("q")}
+            <input name="q" type="search" />
+          </label>
+          <details className="stamp-settings">
+            <summary>{t("More filters", "خيارات بحث إضافية")}</summary>
+            <div className="gridFields">
+              {[
+                "type",
+                "qualification",
+                "graduation",
+                "issued",
+                "batch",
+                ...(state ? [] : ["state"]),
+              ].map((k) => (
+                <label key={k}>
+                  {label(k)}
+                  {["type", "state"].includes(k) ? (
+                    <select name={k}>
+                      <option value="">—</option>
+                      {(k === "type"
+                        ? user.kinds
+                        : [
+                            "Draft",
+                            "Pending",
+                            "Active",
+                            "Expired",
+                            "Revoked",
+                            "Replaced",
+                          ]
+                      ).map((v) => (
+                        <option key={v} value={v}>
+                          {label(v)}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input type={k === "issued" ? "date" : "text"} name={k} />
+                  )}
+                </label>
+              ))}
+            </div>
+          </details>
           <div className="row">
             <Button>{t("Search", "بحث")}</Button>
             {user.grants.includes("reports") &&
@@ -229,6 +340,21 @@ export function Records({
               ))}
           </div>
         </form>
+      )}
+      {state === "Pending" && user.grants.includes("approve") && (
+        <div className="activation-bar panel">
+          <Button disabled={!q.data?.count || all.busy} onClick={activateAll}>
+            {t("Activate all", "تفعيل الكل")}
+          </Button>
+          <span role="status">
+            {progress ||
+              t(
+                "Includes all pages matching the current search.",
+                "يشمل كل صفحات نتائج البحث الحالية.",
+              )}
+          </span>
+          {all.notice}
+        </div>
       )}
       <Notice busy={q.isLoading} error={q.error} />
       {q.data && (
@@ -250,9 +376,9 @@ export function Records({
                         {c.code}
                       </Link>
                     </td>
-                    <td>{String(c.name)}</td>
-                    <td>{String(c.title)}</td>
-                    <td>{String(c.issued)}</td>
+                    <td>{String(c.name || "—")}</td>
+                    <td dir="auto">{String(c.title || c.filename || "—")}</td>
+                    <td>{String(c.issued || "—")}</td>
                     <td>{label(c.status)}</td>
                   </tr>
                 ))}
@@ -291,25 +417,31 @@ export function Detail({ user }: { user: User }) {
     approve = user.grants.includes("approve"),
     edit = user.grants.includes("write") && c?.status === "Draft" && !c.batch;
   if (!c) return <Notice error={q.error} busy />;
+  if (edit && files && c.stampOnly)
+    return (
+      <Suspense fallback={<Notice busy />}>
+        <Stamp key={c.code} c={c} edit />
+      </Suspense>
+    );
   const asset = base + path + "/file/",
     final = c.status !== "Draft" && (c.status !== "Pending" || approve);
-  function operate(op: string) {
+  async function operate(op: string) {
     const detail =
       op === "activate"
         ? undefined
-        : prompt(
+        : await entry(
             op === "replace"
               ? t("New active certificate ID", "رقم الشهادة البديلة النشطة")
               : t("Private reason for revocation", "سبب الإلغاء الخاص"),
           );
     if (
       detail === null ||
-      !confirm(
+      !(await ask(
         t(
-          "Confirm this action after reviewing the certificate and metadata?",
-          "تأكيد الإجراء بعد مراجعة الشهادة والبيانات؟",
+          "Confirm this action after reviewing the document and stamps?",
+          "تأكيد الإجراء بعد مراجعة الشهادة ومواضع الختم؟",
         ),
-      )
+      ))
     )
       return;
     a.run(() =>
@@ -331,10 +463,13 @@ export function Detail({ user }: { user: User }) {
         )}
         <Facts
           data={Object.fromEntries(
-            ["status", ...keys, "preset", "batch", "successor"].map((k) => [
-              k,
-              c[k],
-            ]),
+            [
+              "status",
+              ...(c.stampOnly ? ["filename"] : keys),
+              "preset",
+              "batch",
+              "successor",
+            ].map((k) => [k, c[k]]),
           )}
         />
         <div className="row">
@@ -389,12 +524,12 @@ export function Detail({ user }: { user: User }) {
         {edit && (
           <details>
             <summary>{t("Edit metadata", "تحرير البيانات")}</summary>
-            <Registration c={c} user={user} />
+            <EditMetadata c={c} user={user} />
           </details>
         )}
       </div>
       <Suspense fallback={<Notice busy />}>
-        {files && <Stamp key={c.revision} c={c} edit={edit} />}
+        {files && <Stamp key={c.code + c.revision} c={c} edit={edit} />}
         {files && final && <Stamp c={c} edit={false} final />}
       </Suspense>
       {approve && (
@@ -510,8 +645,8 @@ export function Presets() {
           )}
           <Button
             variant="outline"
-            onClick={() =>
-              confirm(t("Archive preset?", "أرشفة الإعداد؟")) &&
+            onClick={async () =>
+              (await ask(t("Archive preset?", "أرشفة الإعداد؟"))) &&
               a.run(() => api.post("/presets/" + p.key + "/archive"))
             }
           >

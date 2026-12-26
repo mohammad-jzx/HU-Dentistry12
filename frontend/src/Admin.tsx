@@ -1,8 +1,13 @@
+import "./admin.css";
+import { ask } from "./dialogs";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, NavLink, Route, Routes, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
+  FileCheck2,
+  FileSpreadsheet,
+  CloudUpload,
   Plus,
   Files,
   Stamp,
@@ -14,6 +19,9 @@ import {
   Users,
   Settings,
   LogOut,
+  Eye,
+  EyeOff,
+  ArrowRight,
 } from "lucide-react";
 import {
   Button,
@@ -26,12 +34,14 @@ import {
   type User,
 } from "./common";
 import { Registration, Records, Detail, Presets } from "./Records";
+import { Issue } from "./Issue";
 import { Bulk, BatchList } from "./Bulk";
 import axios from "axios";
 function Login() {
   const a = useAction();
   const policy = useData<{ localAdmin: boolean }>("/auth/options");
   const [name, setName] = useState<string>();
+  const [visible, reveal] = useState(false);
   if (!policy.data)
     return <Notice busy={policy.isLoading} error={policy.error} />;
   const login = name ?? (policy.data.localAdmin ? "admin" : "");
@@ -40,44 +50,75 @@ function Login() {
     (!login.trim() || login.trim().toLowerCase() === "admin");
   return (
     <main className="staff-background">
-      <form
-        className="login panel"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const data = Object.fromEntries(new FormData(e.currentTarget));
-          a.run(() => api.post("/auth/login", data));
-        }}
-      >
-        <h2>{t("Staff login", "دخول الموظفين")}</h2>
-        {(local ? ["login", "password"] : ["login", "password", "token"]).map(
-          (k) => (
-            <label key={k}>
-              {label(k)}
-              <input
-                required
-                name={k}
-                {...(k === "login"
-                  ? {
-                      value: login,
-                      onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                        setName(e.target.value),
+      <div className="staff-shell">
+        <form
+          className="login panel"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const data = Object.fromEntries(new FormData(e.currentTarget));
+            a.run(() => api.post("/auth/login", data));
+          }}
+        >
+          <span className="portal-kicker">
+            {t("Faculty of Dentistry", "كلية طب الأسنان")}
+          </span>
+          <h1>{t("Staff login", "دخول الموظفين")}</h1>
+          <p>
+            {t(
+              "Sign in to stamp and manage certificates.",
+              "سجّل الدخول لختم الشهادات وإدارتها.",
+            )}
+          </p>
+          {(local ? ["login", "password"] : ["login", "password", "token"]).map(
+            (k) => (
+              <div className="login-field" key={k}>
+                <label htmlFor={"staff-" + k}>{label(k)}</label>
+                <div className="login-input">
+                  <input
+                    required
+                    name={k}
+                    id={"staff-" + k}
+                    {...(k === "login"
+                      ? {
+                          value: login,
+                          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                            setName(e.target.value),
+                        }
+                      : {})}
+                    autoComplete={
+                      k === "token"
+                        ? "one-time-code"
+                        : k === "login"
+                          ? "username"
+                          : "current-password"
                     }
-                  : {})}
-                autoComplete={
-                  k === "token"
-                    ? "one-time-code"
-                    : k === "login"
-                      ? "username"
-                      : "current-password"
-                }
-                type={k === "password" ? "password" : "text"}
-              />
-            </label>
-          ),
-        )}
-        {a.notice}
-        <Button disabled={a.busy}>{t("Sign in", "دخول")}</Button>
-      </form>
+                    type={k === "password" && !visible ? "password" : "text"}
+                  />
+                  {k === "password" && (
+                    <button
+                      type="button"
+                      className="reveal"
+                      aria-label={
+                        visible
+                          ? t("Hide password", "إخفاء كلمة المرور")
+                          : t("Show password", "إظهار كلمة المرور")
+                      }
+                      onClick={() => reveal(!visible)}
+                    >
+                      {visible ? <EyeOff size={19} /> : <Eye size={19} />}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ),
+          )}
+          {a.notice}
+          <Button disabled={a.busy}>
+            {t("Sign in", "دخول")}
+            <ArrowRight size={18} className="rtl:rotate-180" />
+          </Button>
+        </form>
+      </div>
     </main>
   );
 }
@@ -128,6 +169,74 @@ function Audit({ user }: { user: User }) {
     </div>
   );
 }
+function StartOptions({ upload = false }: { upload?: boolean }) {
+  const choices = upload
+    ? [
+        {
+          url: "/admin/new/single",
+          Icon: FileCheck2,
+          title: t("One certificate", "شهادة واحدة"),
+          text: t(
+            "Upload a finished PDF or image and place its QR and verification ID by hand.",
+            "ارفع شهادة جاهزة بصيغة PDF أو صورة، وحدّد موضع رمز QR ورقم التحقق على الشهادة.",
+          ),
+        },
+        {
+          url: "/admin/bulk",
+          Icon: FileStack,
+          title: t("Multiple certificates", "مجموعة شهادات"),
+          text: t(
+            "Select matching files or one PDF with a certificate on each page. Set the positions once.",
+            "اختر ملفات بنفس التصميم أو ملف PDF فيه شهادة بكل صفحة. حدّد المواضع مرة واحدة للجميع.",
+          ),
+        },
+      ]
+    : [
+        {
+          url: "/admin/new",
+          Icon: CloudUpload,
+          title: t("Upload finished certificates", "رفع شهادات جاهزة"),
+          text: t(
+            "The names are already on the certificates. Add a unique QR and ID to one certificate or a whole group.",
+            "الأسماء موجودة على الشهادات. أضف رمز QR ورقم تحقق خاصّين بكل شهادة، منفردة أو ضمن مجموعة.",
+          ),
+        },
+        {
+          url: "/admin/issue",
+          Icon: FileSpreadsheet,
+          title: t("Create from a template", "إنشاء شهادات من قالب"),
+          text: t(
+            "Upload one blank design and a list of names to generate a personalized certificate for each recipient.",
+            "ارفع تصميماً فارغاً وقائمة أسماء لإنشاء شهادة مستقلة لكل مستفيد باسمه ورمز QR ورقم تحقق خاص به.",
+          ),
+        },
+      ];
+  return (
+    <>
+      {upload && (
+        <h2>
+          {t(
+            "How many certificates are you uploading?",
+            "كم شهادة تريد رفعها؟",
+          )}
+        </h2>
+      )}
+      <div className="workflow-grid">
+        {choices.map(({ url, Icon, title, text }) => (
+          <Link className="workflow-card" to={url} key={url}>
+            <span>
+              <Icon size={28} />
+            </span>
+            <strong>{title}</strong>
+            <p>{text}</p>
+            <ArrowRight className="rtl:rotate-180" size={22} />
+          </Link>
+        ))}
+      </div>
+      {!upload && <BatchList />}
+    </>
+  );
+}
 function Dashboard({
   user,
   reports = false,
@@ -142,6 +251,31 @@ function Dashboard({
   return (
     <>
       <Notice busy={q.isLoading} error={q.error} />
+      {!reports && user.grants.includes("write") && (
+        <div className="dashboard-start panel">
+          <div>
+            <h3>{t("Stamp a certificate", "ختم شهادة")}</h3>
+            <p>
+              {t(
+                "Upload the finished document and position the QR code and ID.",
+                "ارفع الشهادة الجاهزة وحدّد مكان الرمز ورقم التحقق.",
+              )}
+            </p>
+          </div>
+          <Button asChild>
+            <Link to="/admin/new">
+              <Plus size={18} />
+              {t("Upload certificate", "رفع شهادة")}
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/admin/bulk">
+              <FileStack size={18} />
+              {t("Stamp a group", "ختم مجموعة شهادات")}
+            </Link>
+          </Button>
+        </div>
+      )}
       <div className="stats">
         {Object.entries(q.data?.counts || {}).map(([k, v]) => (
           <div key={k}>
@@ -247,10 +381,10 @@ function Accounts({ user }: { user: User }) {
           <form
             className="row"
             key={u.login}
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
-              if (confirm(t("Update access?", "تعديل الصلاحيات؟")))
+              if (await ask(t("Update access?", "تعديل الصلاحيات؟")))
                 a.run(() =>
                   api.patch("/employees", {
                     login: u.login,
@@ -284,10 +418,10 @@ function Accounts({ user }: { user: User }) {
           <form
             key={r.name}
             className="row panel"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               const grants = new FormData(e.currentTarget).getAll("grant");
-              if (confirm(t("Change role permissions?", "تغيير الصلاحيات؟")))
+              if (await ask(t("Change role permissions?", "تغيير الصلاحيات؟")))
                 a.run(() => api.patch("/roles", { role: r.name, grants }));
             }}
           >
@@ -316,10 +450,10 @@ function Config({ user }: { user: User }) {
       {a.notice}
       <form
         className="panel row"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
-          if (confirm(t("Save approval policy?", "حفظ سياسة الموافقة؟")))
+          if (await ask(t("Save approval policy?", "حفظ سياسة الموافقة؟")))
             a.run(() =>
               api.patch("/settings", {
                 separate: f.has("separate"),
@@ -371,41 +505,46 @@ export default function Admin() {
   if (axios.isAxiosError(q.error) && q.error.response?.status === 401)
     return <Login />;
   if (!user) return <Notice busy error={q.error} />;
+  const canIssue =
+    user.grants.includes("write") && user.grants.includes("files");
   const pages = [
     [
       "",
-      t("Dashboard", "لوحة التحكم"),
+      canIssue
+        ? t("Certificate management", "إدارة الشهادات")
+        : t("Dashboard", "لوحة التحكم"),
       LayoutDashboard,
       "",
-      <Dashboard user={user} />,
+      canIssue ? <StartOptions /> : <Dashboard user={user} />,
     ],
     [
       "new",
-      t("Add Certificate", "إضافة شهادة"),
+      t("Upload certificates", "رفع شهادات جاهزة"),
       Plus,
       "write",
-      <Registration user={user} />,
+      <StartOptions upload />,
     ],
+    [
+      "issue",
+      t("Create from template", "إنشاء من قالب"),
+      FileSpreadsheet,
+      "write",
+      <Issue />,
+    ],
+    [
+      "stamp",
+      t("Drafts", "المسودات"),
+      Stamp,
+      "write",
+      <Records state="Draft" user={user} />,
+    ],
+    ["bulk", t("Batches", "الدفعات"), FileStack, "", <Bulk user={user} />],
     [
       "records",
       t("All Certificates", "جميع الشهادات"),
       Files,
       "",
       <Records user={user} />,
-    ],
-    [
-      "stamp",
-      t("Certificate Stamping Tool", "ختم الشهادات"),
-      Stamp,
-      "write",
-      <Records state="Draft" user={user} />,
-    ],
-    [
-      "bulk",
-      t("Bulk Processing", "المعالجة الجماعية"),
-      FileStack,
-      "",
-      <Bulk user={user} />,
     ],
     [
       "presets",
@@ -450,15 +589,33 @@ export default function Admin() {
       <Config user={user} />,
     ],
   ] as const;
-  const visible = pages.filter((p) => !p[3] || user.grants.includes(p[3]));
+  const visible = pages.filter((p) =>
+    p[0] === "issue" ? canIssue : !p[3] || user.grants.includes(p[3]),
+  );
   return (
     <main className="admin">
       <aside>
-        {visible.map(([path, title, Icon]) => (
-          <NavLink end key={path} to={"/admin" + (path ? "/" + path : "")}>
-            <Icon />
-            {title}
-          </NavLink>
+        {visible.map(([path, title, Icon], i) => (
+          <div key={path}>
+            {(i === 0 ||
+              path === "records" ||
+              path === "reports" ||
+              path === "accounts") && (
+              <span className="nav-heading">
+                {path === "records"
+                  ? t("Registry", "السجل")
+                  : path === "reports"
+                    ? t("Oversight", "المتابعة")
+                    : path === "accounts"
+                      ? t("Administration", "الإدارة")
+                      : t("Certificates", "الشهادات")}
+              </span>
+            )}
+            <NavLink end key={path} to={"/admin" + (path ? "/" + path : "")}>
+              <Icon />
+              {title}
+            </NavLink>
+          </div>
         ))}
         <Button
           variant="ghost"
@@ -489,6 +646,17 @@ export default function Admin() {
               }
             />
           ))}
+          {user.grants.includes("write") && (
+            <Route
+              path="new/single"
+              element={
+                <>
+                  <h1>{t("One certificate", "شهادة واحدة")}</h1>
+                  <Registration />
+                </>
+              }
+            />
+          )}
           <Route path="records/:code" element={<Detail user={user} />} />
           <Route path="bulk/:id" element={<Bulk user={user} />} />
           <Route

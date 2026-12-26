@@ -17,7 +17,9 @@ import {
 } from "../src/core";
 import { allocate } from "../src/records";
 import { queue } from "../src/batches";
-import { initial, codeSchema } from "../../shared/rules";
+import jsQR from "jsqr";
+import { get as readAsset } from "../src/storage";
+import { initial, codeSchema, groupNames } from "../../shared/rules";
 import { manifest } from "../src/sheets";
 if (
   !env.DATABASE_URL.endsWith("/hu_test") ||
@@ -86,6 +88,181 @@ it("secure format, normalization, collision retry", async () => {
   expect(codeSchema.parse(" " + code.toLowerCase())).toBe(code);
   expect(codeSchema.safeParse("HU-123").success).toBe(false);
 });
+it("issues named certificates from a single template and Excel", async () => {
+  const officer = await account("Officer"),
+    approver = await account("Approver");
+  const book = new Excel.Workbook();
+  book.addWorksheet("names").addRows([
+    ["No", "الاسم"],
+    [1, "ليان محمد"],
+    [2, "Ahmed Ali"],
+    [3, "ليان محمد"],
+  ]);
+  const roster = await post("/roster", officer)
+    .attach("file", Buffer.from(await book.xlsx.writeBuffer()), "names.xlsx")
+    .expect(200);
+  expect(roster.body.names).toEqual(["ليان محمد", "Ahmed Ali", "ليان محمد"]);
+  const data = await sharp({
+    create: { width: 1800, height: 1200, channels: 3, background: "white" },
+  })
+    .png()
+    .toBuffer();
+  const ref = await post("/references", officer)
+    .attach("file", data, "template.png")
+    .expect(200);
+  const plan = {
+    key: randomUUID(),
+    reference: ref.body.key,
+    names: roster.body.names,
+    title: "Dental workshop",
+    placement: {
+      ...initial,
+      recipient: { x: 0.2, y: 0.35, width: 0.6, size: 0.04, color: "#223344" },
+    },
+    confirmed: true,
+  };
+  const create = () =>
+    post("/batches/issue", officer)
+      .field("plan", JSON.stringify(plan))
+      .expect(200);
+  await create();
+  await create();
+  await expect
+    .poll(
+      () =>
+        db.certificate.count({ where: { batch: plan.key, state: "Pending" } }),
+      { timeout: 35000, interval: 500 },
+    )
+    .toBe(3);
+  const records = await db.certificate.findMany({
+    where: { batch: plan.key },
+    orderBy: { filename: "asc" },
+  });
+  expect(records.map((c) => c.name)).toEqual(plan.names);
+  expect(new Set(records.map((c) => c.code)).size).toBe(3);
+  const pixels = [];
+  for (const c of records) {
+    const file = await readAsset(c.final!, c.finalHash!);
+    pixels.push(
+      await sharp(file)
+        .extract({ left: 360, top: 420, width: 1080, height: 129 })
+        .png()
+        .toBuffer(),
+    );
+    const { data, info } = await sharp(file)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    expect(
+      jsQR(new Uint8ClampedArray(data), info.width, info.height)?.data,
+    ).toBe(c.url);
+  }
+  expect(pixels[0].equals(pixels[1])).toBe(false);
+  expect(pixels[0].equals(pixels[2])).toBe(true);
+  const imagePath = "/public/verify/" + records[0].code + "/image";
+  await get(imagePath).expect(404);
+  await get("/pending/selection", officer).expect(403);
+  const selection = await get(
+    "/pending/selection?batch=" + plan.key,
+    approver,
+  ).expect(200);
+  expect(selection.body.eligible.length).toBe(3);
+  await post("/pending/activate", officer)
+    .send({ confirmed: true, items: selection.body.eligible })
+    .expect(403);
+  const activated = await post("/pending/activate", approver)
+    .send({ confirmed: true, items: selection.body.eligible })
+    .expect(200);
+  expect(activated.body).toEqual({ activated: 3, failed: [] });
+  const preview = await get(imagePath).expect(200);
+  expect(preview.headers["cache-control"]).toContain("no-store");
+  expect((await sharp(preview.body).metadata()).format).toBe("png");
+  const png = await get(
+    "/certificates/" + records[0].code + "/file/png",
+    officer,
+  ).expect(200);
+  expect((await sharp(png.body).stats()).channels[3].min).toBe(0);
+  expect(records[0].url).toBe(env.ORIGIN + "/verify/" + records[0].code);
+  for (const c of records)
+    expect((await get("/public/verify/" + c.code)).body).toMatchObject({
+      name: c.name,
+      status: "Valid",
+      title: plan.title,
+    });
+  await get("/batches/" + plan.key + "/export", officer).expect(200);
+}, 60000);
+it("direct group accepts up to 2000 distinct files", () => {
+  const list = Array.from({ length: 2000 }, (_, n) => n + ".pdf");
+  expect(groupNames.parse(list)).toHaveLength(2000);
+  expect(groupNames.safeParse([...list, "more.pdf"]).success).toBe(false);
+});
+it("direct group stamps one layout with individually readable codes", async () => {
+  const officer = await account("Officer");
+  const image = (width: number, height: number) =>
+    sharp({ create: { width, height, channels: 3, background: "white" } })
+      .png()
+      .toBuffer();
+  const data = await image(1800, 1200);
+  const first = await post("/certificates", officer)
+    .attach("file", data, "first.png")
+    .expect(200);
+  const plan = (names: string[]) =>
+    post("/batches/direct", officer).field(
+      "plan",
+      JSON.stringify({
+        names,
+        code: first.body.code,
+        revision: 0,
+        confirmed: true,
+        placement: initial,
+      }),
+    );
+  await plan(["first.png", "first.png"]).expect(400);
+  const b = await plan(["first.png", "second.png", "third.png"]).expect(200);
+  const path = "/batches/" + b.body.key;
+  const upload = (name: string, buf: Buffer) =>
+    post(path + "/upload", officer).attach("file", buf, name);
+  await upload("second.png", await image(1200, 1800)).expect(400);
+  const second = await upload("second.png", data).expect(200);
+  expect((await upload("second.png", data)).body.code).toBe(second.body.code);
+  await post(path + "/process", officer)
+    .send({ confirmed: true })
+    .expect(400);
+  await upload("third.png", data).expect(200);
+  await post(path + "/process", officer)
+    .send({ confirmed: true })
+    .expect(200);
+  await expect
+    .poll(
+      () =>
+        db.certificate.count({
+          where: { batch: b.body.key, state: "Pending" },
+        }),
+      { timeout: 30000, interval: 500 },
+    )
+    .toBe(3);
+  const records = await db.certificate.findMany({
+    where: { batch: b.body.key },
+  });
+  expect(records).toHaveLength(3);
+  expect(records.map((c) => c.code)).toContain(first.body.code);
+  expect(new Set(records.map((c) => c.code)).size).toBe(3);
+  for (const c of records) {
+    expect(c.placement).toEqual(initial);
+    expect(c.url.endsWith("/verify/" + c.code)).toBe(true);
+    const result = await sharp(await readAsset(c.final!, c.finalHash!))
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    expect(
+      jsQR(
+        new Uint8ClampedArray(result.data),
+        result.info.width,
+        result.info.height,
+      )?.data,
+    ).toBe(c.url);
+  }
+}, 60000);
 it("rejects duplicate filenames and incomplete rows", () => {
   expect(() => manifest([["filename"], ["a"]], {})).toThrow();
   expect(() =>
@@ -128,6 +305,22 @@ it("registers in parallel, protects private files, issues, replaces and revokes"
     .set("X-HU", "1")
     .expect(403);
   await get("/certificates").expect(401);
+  const direct = await post("/certificates", officer)
+    .attach("file", data, "ready.png")
+    .expect(200);
+  expect(direct.body.stampOnly).toBe(true);
+  const directCode = codeSchema.parse(direct.body.code);
+  const directPath = "/certificates/" + directCode;
+  await post(directPath + "/stamp", officer)
+    .send({ revision: 0, confirmed: true, placement: initial })
+    .expect(200);
+  await post(directPath + "/activate", approver)
+    .send({ revision: 1, confirmed: true })
+    .expect(200);
+  expect((await get("/public/verify/" + directCode)).body).toEqual({
+    status: "Valid",
+    code: directCode,
+  });
   const ref = await post("/references", officer)
     .attach("file", data, "layout.png")
     .expect(200);
@@ -185,6 +378,8 @@ it("registers in parallel, protects private files, issues, replaces and revokes"
     .expect(200);
   expect((await lookup(first)).body).toEqual({ status: "Replaced" });
   expect((await lookup(second)).body).toEqual({ status: "Revoked" });
+  for (const code of [first, second, expired])
+    await get("/public/verify/" + code + "/image").expect(404);
   const p = await post("/presets", officer)
     .send({ code: first, name: randomUUID(), placement: initial })
     .expect(200);

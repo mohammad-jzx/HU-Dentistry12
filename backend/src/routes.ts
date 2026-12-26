@@ -9,7 +9,7 @@ import {
   dimensions,
   warning,
 } from "../../shared/rules";
-import { db, audit, today, ensure } from "./core";
+import { db, audit, today, ensure, verificationUrl } from "./core";
 import { register, view, values, finalize, transition } from "./records";
 import { qr } from "./documents";
 import { processFile } from "./isolate";
@@ -36,7 +36,7 @@ function filter(state?: string): Prisma.CertificateWhereInput {
       .parse(state),
   };
 }
-route("get", "/certificates", "", async (r, s, a) => {
+function certificateQuery(query: unknown) {
   const { q, state, format, ...params } = z
     .object({
       q: field.optional(),
@@ -50,7 +50,7 @@ route("get", "/certificates", "", async (r, s, a) => {
       format: z.enum(["csv", "xlsx"]).optional(),
     })
     .strict()
-    .parse(r.query);
+    .parse(query);
   const { page: n, ...rest } = params;
   const where: Prisma.CertificateWhereInput = {
     ...rest,
@@ -68,6 +68,59 @@ route("get", "/certificates", "", async (r, s, a) => {
         }
       : {}),
   };
+  return { where, format, n };
+}
+route("get", "/pending/selection", "approve", async (r, s, a) => {
+  const { where } = certificateQuery({ ...r.query, state: "Pending" });
+  const policy = await db.settings.findUniqueOrThrow({
+    where: { key: "main" },
+  });
+  const rows = await db.certificate.findMany({
+    where,
+    select: { code: true, revision: true, preparer: true, expires: true },
+  });
+  const eligible = rows
+    .filter(
+      (c) =>
+        (!policy.separate || c.preparer !== a.id) &&
+        (!c.expires || c.expires >= today()),
+    )
+    .map(({ code, revision }) => ({ code, revision }));
+  return { eligible, skipped: rows.length - eligible.length };
+});
+route("post", "/pending/activate", "approve", async (r, s, a) => {
+  const { items } = z
+    .object({
+      confirmed: z.literal(true),
+      items: z
+        .array(z.object({ code: codeSchema, revision: z.int().nonnegative() }))
+        .min(1)
+        .max(50),
+    })
+    .parse(r.body);
+  const failed: string[] = [];
+  for (const item of items) {
+    try {
+      const c = await record(item.code);
+      ensure(
+        c.revision === item.revision &&
+          c.state === "Pending" &&
+          c.final &&
+          c.finalHash &&
+          (!c.expires || c.expires >= today()),
+      );
+      await get(c.final, c.finalHash);
+      await db.$transaction((tx) => transition(tx, a, c, "activate"), {
+        isolationLevel: "Serializable",
+      });
+    } catch {
+      failed.push(item.code);
+    }
+  }
+  return { activated: items.length - failed.length, failed };
+});
+route("get", "/certificates", "", async (r, s, a) => {
+  const { where, format, n } = certificateQuery(r.query);
   if (format) ensure(a.grants.includes("reports"), "Forbidden", 403);
   const rows = await db.certificate.findMany({
     where,
@@ -85,7 +138,7 @@ route("get", "/certificates", "", async (r, s, a) => {
         c.title,
         c.issued,
         view(c).status,
-        c.url,
+        verificationUrl(c.code),
       ]),
     ]);
   }
@@ -104,7 +157,18 @@ route(
       await register(
         a,
         r.file.buffer,
-        metadata.parse(JSON.parse(r.body.metadata)),
+        r.body.metadata === undefined
+          ? undefined
+          : metadata.parse(JSON.parse(r.body.metadata)),
+        undefined,
+        r.body.metadata === undefined
+          ? Buffer.from(r.file.originalname, "latin1")
+              .toString("utf8")
+              .split(/[\\/]/)
+              .pop()
+              ?.replace(/[\x00-\x1f]/g, "")
+              .slice(0, 180)
+          : undefined,
       ),
     );
   },
@@ -126,7 +190,7 @@ route("patch", "/certificates/:code", "write", async (r, s, a) => {
   const c = await record(r.params.code),
     m = metadata.parse(r.body.metadata);
   ensure(
-    !c.batch && m.issued.slice(0, 4) === c.issued.slice(0, 4),
+    !c.batch && m.issued.slice(0, 4) === c.code.slice(8, 12),
     "Cannot change issuance year or batch metadata",
   );
   await db.$transaction(async (t) => {
@@ -180,17 +244,16 @@ route("get", "/certificates/:code/file/:asset", "files", async (r, s, a) => {
       .parse(r.params.asset);
   await audit(db, a, "File access", c.code, asset);
   if (asset === "png" || asset === "svg")
-    return s
-      .type(asset)
-      .send(
-        asset === "png"
-          ? await qr(c.url)
-          : await QRCode.toString(c.url, {
-              type: "svg",
-              margin: 4,
-              errorCorrectionLevel: "Q",
-            }),
-      );
+    return s.type(asset).send(
+      asset === "png"
+        ? await qr(verificationUrl(c.code))
+        : await QRCode.toString(verificationUrl(c.code), {
+            type: "svg",
+            color: { dark: "#000000ff", light: "#ffffff00" },
+            margin: 4,
+            errorCorrectionLevel: "Q",
+          }),
+    );
   const original = asset === "original",
     d = dimensions.parse(c.dimensions);
   if (!original && c.state === "Pending")
@@ -202,14 +265,12 @@ route("get", "/certificates/:code/file/:asset", "files", async (r, s, a) => {
   if (asset === "pdf" && d.format !== "pdf") {
     const { PDFDocument } = await import("pdf-lib"),
       pdf = await PDFDocument.create();
-    pdf
-      .addPage([d.w, d.h])
-      .drawImage(await pdf.embedPng(data), {
-        x: 0,
-        y: 0,
-        width: d.w,
-        height: d.h,
-      });
+    pdf.addPage([d.w, d.h]).drawImage(await pdf.embedPng(data), {
+      x: 0,
+      y: 0,
+      width: d.w,
+      height: d.h,
+    });
     return s.type("pdf").send(Buffer.from(await pdf.save()));
   }
   s.type(d.format === "pdf" ? "pdf" : original ? d.format : "png").send(data);

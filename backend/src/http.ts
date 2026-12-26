@@ -27,7 +27,9 @@ import {
   today,
   type Actor,
 } from "./core";
-import { publicView } from "./records";
+import { get } from "./storage";
+import { processFile } from "./isolate";
+import { publicView, status } from "./records";
 import { codeSchema } from "../../shared/rules";
 export const app = express(),
   api = express.Router();
@@ -44,7 +46,7 @@ app.use(
     const publicRequest =
       req.method === "GET" &&
       (req.path === "/api/v1/health" ||
-        /^\/api\/v1\/public\/verify\/[^/]+$/.test(req.path));
+        /^\/api\/v1\/public\/verify\/[^/]+(?:\/image)?$/.test(req.path));
     const localDocs =
       !prod && (req.path.startsWith("/docs") || req.path === "/openapi.json");
     if (
@@ -144,7 +146,9 @@ export function route(
               fileSize: env.MAX_MB * 1048576,
               files: 1,
               fields: 5,
-              fieldSize: 65536,
+              fieldSize: ["/batches/direct", "/batches/issue"].includes(path)
+                ? 2 * 1024 * 1024
+                : 65536,
             },
           }).single("file"),
         ]
@@ -158,6 +162,23 @@ export function route(
 route("get", "/health", "public", async () => {
   await db.$queryRaw`SELECT 1`;
   await redis.ping();
+});
+route("get", "/public/verify/:code/image", "public", async (r, s) => {
+  await limit("image:" + r.ip, 60);
+  const code = codeSchema.parse(r.params.code);
+  const c = await db.certificate.findUnique({ where: { code } });
+  ensure(
+    c && status(c) === "Active" && c.final && c.finalHash,
+    "Not found",
+    404,
+  );
+  const image = await processFile("preview", await get(c.final, c.finalHash));
+  const current = await db.certificate.findUnique({
+    where: { code, revision: c.revision },
+    select: { state: true, expires: true },
+  });
+  ensure(current && status(current) === "Active", "Not found", 404);
+  s.type("png").send(image);
 });
 route("get", "/public/verify/:code", "public", async (r) => {
   await limit("verify:" + r.ip, 60);

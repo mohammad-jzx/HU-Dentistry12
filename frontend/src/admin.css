@@ -1,0 +1,335 @@
+.portal-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(440px, 92vw);
+  max-height: 90dvh;
+  overflow: auto;
+  border: 0;
+  border-radius: 20px;
+  padding: 26px;
+  background: white;
+  color: #341d20;
+  box-shadow: 0 22px 90px #2f101747;
+}
+.portal-dialog[open] {
+  animation: dialog-in 0.16s ease-out;
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal-dialog[open] {
+    animation: none;
+  }
+}
+.portal-dialog::backdrop {
+  background: #28161b80;
+  backdrop-filter: blur(4px);
+}
+.dialog-top,
+.dialog-actions,
+.activation-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dialog-top {
+  justify-content: space-between;
+}
+.dialog-top span,
+.dialog-top button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  color: var(--wine);
+  background: #fff0ef;
+}
+.dialog-top button {
+  cursor: pointer;
+  color: #614a4d;
+  background: transparent;
+}
+.dialog-top button:hover {
+  background: #f7f1ef;
+}
+.portal-dialog h2 {
+  margin: 16px 0 6px;
+  font-size: 23px;
+}
+.portal-dialog p {
+  color: #6f5559;
+  margin: 0 0 15px;
+  line-height: 1.75;
+}
+.dialog-actions {
+  justify-content: flex-end;
+  margin-top: 22px;
+}
+.activation-bar span {
+  font-size: 15px;
+}
+.admin .nav-heading {
+  display: block;
+  margin: 20px 12px 6px;
+  font-size: 12px;
+  color: #816665;
+  letter-spacing: 0.04em;
+  font-weight: 600;
+}
+.admin aside div:first-child .nav-heading {
+  margin-top: 4px;
+}
+.workflow-grid,
+.issue-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.workflow-grid {
+  margin: 20px 0 30px;
+}
+.admin .workflow-grid a.workflow-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  align-items: center;
+  gap: 14px;
+  padding: 26px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  text-decoration: none;
+  color: inherit;
+  background: white;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.admin .workflow-grid a.workflow-card:hover {
+  border-color: var(--wine);
+  box-shadow: 0 6px 24px #79081410;
+}
+.workflow-card span {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  background: #fcedee;
+  border-radius: 14px;
+  color: var(--wine);
+}
+.workflow-card strong {
+  grid-column: 1;
+  font-size: 22px;
+  line-height: 1.4;
+}
+.workflow-card p,
+.issue-banner p {
+  grid-column: 1/-1;
+  margin: 0;
+  color: #6c5555;
+  line-height: 1.8;
+}
+.workflow-card > svg {
+  grid-area: 1/2;
+  color: var(--wine);
+}
+.issue-banner h2 {
+  margin-bottom: 5px;
+}
+.issue-steps {
+  display: flex;
+  list-style: none;
+  padding: 0;
+  gap: 14px;
+  margin: 20px 0;
+  justify-content: space-between;
+}
+.issue-steps li {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  color: #715b59;
+  font-size: 15px;
+}
+.issue-steps b {
+  background: #efe6e2;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+.issue-steps .complete b {
+  color: white;
+  background: var(--deep-red);
+}
+.issue-input {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  justify-content: center;
+  gap: 10px;
+  position: relative;
+  border: 1.5px dashed #c8a8a8;
+  background: #fffafa;
+  color: var(--deep-red);
+  padding: 28px 16px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.issue-input:hover,
+.issue-input:focus-within {
+  background: #ffeded;
+  border-color: var(--wine);
+}
+.issue-input.chosen {
+  color: #16604c;
+  background: #f5faf8;
+  border: 1px solid #c2dfd4;
+}
+.issue-input input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.issue-input small {
+  display: block;
+  font-weight: 400;
+  color: #6d6060;
+  margin-top: 5px;
+}
+.compact .issue-input {
+  flex-direction: row;
+  padding: 12px;
+  text-align: start;
+}
+.issue-title,
+.example-link,
+.paste-names {
+  margin-top: 16px;
+}
+.example-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.paste-names textarea {
+  display: block;
+  width: 100%;
+  margin: 14px 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+}
+.names-list {
+  max-height: 220px;
+  overflow: auto;
+  line-height: 2;
+}
+.roster-preview,
+.name-controls {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.roster-preview label,
+.name-controls label {
+  margin: 0;
+  max-width: 100%;
+}
+.roster-preview select {
+  max-width: min(100%, 360px);
+}
+.roster-preview small {
+  flex: 1 1 220px;
+  color: #6d5656;
+}
+.name-controls {
+  background: #faf7f5;
+  padding: 14px;
+  border-radius: 10px;
+}
+.name-controls input[type="range"] {
+  accent-color: var(--wine);
+  padding: 0;
+  min-height: 25px;
+}
+.name-controls input[type="color"] {
+  padding: 2px;
+  min-height: 30px;
+}
+.confirm-stamps {
+  background: #fff9f7;
+  border: 1px solid var(--line);
+  padding: 18px;
+  border-radius: 12px;
+}
+.confirm-stamps h3 {
+  width: 100%;
+  font-weight: 700;
+}
+.batch-entry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.batch-entry span {
+  font-size: 14px;
+  color: #745f60;
+}
+@media (max-width: 900px) {
+  .admin aside .nav-heading {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .workflow-grid,
+  .issue-pair {
+    grid-template-columns: 1fr;
+  }
+  .issue-steps li {
+    flex-direction: column;
+    font-size: 13px;
+    text-align: center;
+  }
+  .admin .workflow-grid a.workflow-card {
+    padding: 19px;
+    gap: 10px;
+  }
+  .workflow-card strong {
+    font-size: 19px;
+  }
+  .admin .panel {
+    padding: 16px;
+  }
+  .admin h1 {
+    font-size: 28px;
+  }
+}

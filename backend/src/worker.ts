@@ -1,6 +1,6 @@
 import { Worker } from "bullmq";
 import { db, env, ensure, log, redis } from "./core";
-import { layout } from "../../shared/rules";
+import { printedLayout } from "../../shared/rules";
 import { finalize } from "./records";
 const worker = new Worker(
   "stamp",
@@ -10,7 +10,13 @@ const worker = new Worker(
       where: { code },
       include: {
         group: {
-          include: { employee: { include: { policy: true } }, layout: true },
+          select: {
+            owner: true,
+            confirmed: true,
+            preset: true,
+            employee: { select: { login: true, enabled: true, policy: true } },
+            layout: true,
+          },
         },
       },
     });
@@ -30,7 +36,7 @@ const worker = new Worker(
           request: code,
         },
         c,
-        layout.parse(b.layout.placement),
+        printedLayout.parse(b.layout.placement),
         b.preset,
       );
     } catch (e) {

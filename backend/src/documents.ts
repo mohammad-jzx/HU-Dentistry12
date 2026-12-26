@@ -1,10 +1,13 @@
-import { PDFDocument, PDFDict, PDFName, PDFArray, degrees } from "pdf-lib";
+import { pdf } from "../../shared/pdf";
+import { PDFName, degrees } from "pdf-lib";
 import sharp from "sharp";
 import QRCode from "qrcode";
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 import {
   boxes,
-  layout,
+  printedLayout,
+  nameBox,
+  type NamePosition,
   warning,
   type Dimensions,
   type Layout,
@@ -21,60 +24,45 @@ for (const weight of ["Regular", "Bold"])
   );
 const max = 40000000;
 export const qr = (url: string) =>
-  QRCode.toBuffer(url, { margin: 4, errorCorrectionLevel: "Q", scale: 20 });
-async function pdf(data: Buffer) {
-  const doc = await PDFDocument.load(data, {
-    throwOnInvalidObject: true,
-    updateMetadata: false,
+  QRCode.toBuffer(url, {
+    margin: 4,
+    errorCorrectionLevel: "Q",
+    scale: 20,
+    color: { dark: "#000000ff", light: "#ffffff00" },
   });
-  if (doc.getPageCount() !== 1) throw Error("One page required");
-  const seen = new Set();
-  function check(v: unknown) {
-    if (seen.has(v)) return;
-    seen.add(v);
-    if (v instanceof PDFName) {
-      const n = v.decodeText();
-      if (["Sig", "ByteRange", "DocMDP"].includes(n))
-        throw Error("Signed PDF — stamping may invalidate the signature");
-      if (
-        [
-          "JavaScript",
-          "JS",
-          "AA",
-          "OpenAction",
-          "Launch",
-          "EmbeddedFile",
-          "EmbeddedFiles",
-          "RichMedia",
-          "GoToR",
-          "SubmitForm",
-          "ImportData",
-          "URI",
-          "XFA",
-          "Sound",
-          "Movie",
-          "GoToE",
-          "Rendition",
-          "RichMediaContent",
-          "Filespec",
-        ].includes(n)
-      )
-        throw Error("Unsafe PDF");
-    } else if (v instanceof PDFDict)
-      for (const [k, val] of v.entries()) {
-        check(k);
-        check(val);
-      }
-    else if (v instanceof PDFArray) v.asArray().forEach(check);
-    else if (v && typeof v === "object" && "dict" in v) check(v.dict);
+export async function previewImage(data: Buffer) {
+  if (data.subarray(0, 5).toString() !== "%PDF-")
+    return sharp(data, { limitInputPixels: max })
+      .resize(1800, 1800, { fit: "inside", withoutEnlargement: true })
+      .png()
+      .toBuffer();
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const task = getDocument({
+    data: new Uint8Array(data),
+    useSystemFonts: true,
+    maxImageSize: max,
+    standardFontDataUrl:
+      resolve("node_modules/pdfjs-dist/standard_fonts") + "/",
+  });
+  try {
+    const doc = await task.promise,
+      page = await doc.getPage(1),
+      bounds = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({
+      scale: 1800 / Math.max(bounds.width, bounds.height),
+    });
+    const canvas = createCanvas(
+      Math.ceil(viewport.width),
+      Math.ceil(viewport.height),
+    );
+    await page.render({
+      canvas: canvas as unknown as HTMLCanvasElement,
+      viewport,
+    }).promise;
+    return canvas.toBuffer("image/png");
+  } finally {
+    await task.destroy();
   }
-  for (const [, obj] of doc.context.enumerateIndirectObjects()) check(obj);
-  if (
-    doc.catalog.has(PDFName.of("AcroForm")) ||
-    doc.getPage(0).node.Annots()?.size()
-  )
-    throw Error("Forms and annotations unsupported");
-  return doc;
 }
 export async function inspect(data: Buffer): Promise<Dimensions> {
   const base = { pages: 1, page: 0 } as const;
@@ -144,14 +132,43 @@ export function label(code: string, p: Layout) {
   );
   return canvas.toBuffer("image/png");
 }
+for (const script of ["arabic", "latin"]) {
+  GlobalFonts.registerFromPath(
+    resolve(
+      "node_modules/@fontsource/ibm-plex-sans-arabic/files/ibm-plex-sans-arabic-" +
+        script +
+        "-600-normal.woff2",
+    ),
+    "HU" + script,
+  );
+}
+export function renderName(text: string, n: NamePosition) {
+  const width = Math.round((96 * n.width) / n.size),
+    canvas = createCanvas(width, 173),
+    ctx = canvas.getContext("2d");
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = n.color;
+  ctx.direction = /[\u0600-\u06ff]/.test(text) ? "rtl" : "ltr";
+  const font = "px HUarabic, HUlatin";
+  ctx.font = "96" + font;
+  const px = Math.min(
+    96,
+    (96 * (width - 12)) / Math.max(1, ctx.measureText(text).width),
+  );
+  ctx.font = px + font;
+  ctx.fillText(text, width / 2, 86, width - 8);
+  return canvas.toBuffer("image/png");
+}
 export async function stamp(
   data: Buffer,
   code: string,
   url: string,
   settings: Layout,
+  recipient?: string,
 ) {
   const d = await inspect(data),
-    p = layout.parse(settings),
+    p = printedLayout.parse(settings),
     error = warning(p, d);
   if (error) throw Error(error);
   const b = boxes(p, d),
@@ -159,6 +176,13 @@ export async function stamp(
       { ...b.qr, input: await qr(url) },
       { ...b.id, input: label(code, p) },
     ];
+  if (p.recipient) {
+    if (!recipient) throw Error("Missing recipient");
+    items.push({
+      ...nameBox(p.recipient, d),
+      input: renderName(recipient, p.recipient),
+    });
+  }
   if (d.format === "pdf") {
     const doc = await pdf(data),
       page = doc.getPage(0),

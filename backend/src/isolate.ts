@@ -4,21 +4,24 @@ import { Problem, ensure } from "./core";
 import type { Layout, Dimensions } from "../../shared/rules";
 type Result<T> = T extends "inspect"
   ? Dimensions
-  : T extends "stamp"
+  : T extends "stamp" | "preview"
     ? Buffer
     : string[][];
 let running = 0;
-export async function processFile<T extends "inspect" | "stamp" | "sheet">(
+export async function processFile<
+  T extends "inspect" | "stamp" | "sheet" | "preview",
+>(
   task: T,
   data: Buffer,
   code?: string,
   url?: string,
   p?: Layout,
+  recipient?: string,
 ) {
   ensure(running < 3, "Processing capacity reached. Retry shortly.", 503);
   running++;
   try {
-    if (task !== "stamp") await scan(data);
+    if (task !== "stamp" && task !== "preview") await scan(data);
     return await new Promise<Result<T>>((resolve, reject) => {
       const child = fork("backend/src/parser.ts", [], {
         execArgv: ["--import", "tsx", "--max-old-space-size=256"],
@@ -42,7 +45,7 @@ export async function processFile<T extends "inspect" | "stamp" | "sheet">(
         if (error) reject(new Problem(error));
         else resolve(value);
       });
-      child.send({ task, data, code, url, p });
+      child.send({ task, data, code, url, p, recipient });
     });
   } finally {
     running--;

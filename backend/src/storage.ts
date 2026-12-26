@@ -38,6 +38,11 @@ export async function put(
   return Key;
 }
 export async function get(Key: string, hash: string) {
+  // Per-certificate logical originals share the immutable, hash-checked template bytes.
+  Key = Key.replace(
+    /^(reference\/[a-f0-9-]{36})#HU-DENT-\d{4}-[A-Z0-9]{16}$/,
+    "$1",
+  );
   ensure(/^(original|final|reference)\/[a-f0-9-]{36}$/.test(Key));
   const data = s3
     ? Buffer.from(

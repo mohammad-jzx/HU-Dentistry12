@@ -4,6 +4,22 @@ export const codeSchema = z
   .trim()
   .toUpperCase()
   .regex(/^HU-DENT-\d{4}-[0-9A-HJKMNP-TV-Z]{16}$/);
+export const groupNames = z
+  .array(
+    z
+      .string()
+      .min(1)
+      .max(180)
+      .regex(/^[^\\/\x00-\x1f]+\.(pdf|png|jpe?g)$/i),
+  )
+  .min(2)
+  .max(2000)
+  .refine(
+    (names) =>
+      new Set(names.map((name) => name.normalize("NFC").toLowerCase())).size ===
+      names.length,
+    "Duplicate filenames",
+  );
 export const field = z.string().trim().min(1).max(200);
 const optional = field.optional(),
   year = z
@@ -87,7 +103,34 @@ export const layout = z
     white: z.boolean(),
   })
   .strict();
-export type Layout = z.infer<typeof layout>;
+export const namePosition = z
+  .object({
+    x: unit,
+    y: unit,
+    width: z.number().min(0.2).max(0.96),
+    size: z.number().min(0.012).max(0.07),
+    color: z.string().regex(/^#[a-fA-F0-9]{6}$/),
+  })
+  .strict();
+export type NamePosition = z.infer<typeof namePosition>;
+export const printedLayout = layout.extend({
+  recipient: namePosition.optional(),
+});
+export type Layout = z.infer<typeof printedLayout>;
+export function nameBox(n: NamePosition, d: Dimensions) {
+  return { x: n.x, y: n.y, w: n.width, h: (n.size * 1.8 * d.w) / d.h };
+}
+export const rosterNames = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .regex(/^[^\u0000-\u001f\u202a-\u202e]+$/),
+  )
+  .min(1)
+  .max(2000);
 export const initial: Layout = {
   qx: 0.07,
   qy: 0.7,
@@ -115,12 +158,26 @@ export function boxes(p: Layout, d: Dimensions) {
   };
 }
 export function warning(p: Layout, d: Dimensions) {
-  if (!layout.safeParse(p).success) return "Invalid placement";
+  if (!printedLayout.safeParse(p).success) return "Invalid placement";
   const { qr: a, id: b } = boxes(p, d);
   if ([a, b].some((v) => v.x + v.w > 1 || v.y + v.h > 1))
     return "Outside document";
   if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h)
     return "Overlapping stamps";
+  if (p.recipient) {
+    const n = nameBox(p.recipient, d);
+    if (n.x + n.w > 1 || n.y + n.h > 1) return "Outside document";
+    if (
+      [a, b].some(
+        (i) =>
+          n.x < i.x + i.w &&
+          i.x < n.x + n.w &&
+          n.y < i.y + i.h &&
+          i.y < n.y + n.h,
+      )
+    )
+      return "Overlapping stamps";
+  }
   if (a.w * d.w < (d.format === "pdf" ? 60 : 180)) return "QR too small";
   return "";
 }
