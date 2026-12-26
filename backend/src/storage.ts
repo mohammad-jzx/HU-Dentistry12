@@ -1,12 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
-import {
-  S3Client,
-  PutObjectCommand,
-  GetObjectCommand,
-  DeleteObjectCommand,
-} from "@aws-sdk/client-s3";
+import { createS3Storage } from "./s3";
 import { digest, ensure } from "./core";
 import { getStore } from "@netlify/blobs";
 if (process.env.RENDER && process.env.NODE_ENV === "production" && !process.env.BUCKET)
@@ -16,12 +11,7 @@ const blobs = process.env.HU_NETLIFY_BLOBS === "true"
   : null;
 const root = process.env.STORAGE || "private",
   Bucket = process.env.BUCKET;
-const s3 = Bucket
-  ? new S3Client({
-      endpoint: process.env.S3_ENDPOINT || undefined,
-      forcePathStyle: true,
-    })
-  : null;
+const s3 = Bucket && !blobs ? createS3Storage(Bucket) : null;
 export async function put(
   folder: "original" | "final" | "reference",
   data: Buffer,
@@ -31,15 +21,7 @@ export async function put(
     const result = await blobs.set(Key, Uint8Array.from(data).buffer, { onlyIfNew: true });
     ensure(result.modified, "File already exists", 409);
   } else if (s3)
-    await s3.send(
-      new PutObjectCommand({
-        Bucket,
-        Key,
-        Body: data,
-        ServerSideEncryption: "AES256",
-        IfNoneMatch: "*",
-      }),
-    );
+    await s3.put(Key, data);
   else {
     await mkdir(join(root, folder), { recursive: true, mode: 0o700 });
     await writeFile(join(root, Key), data, { flag: "wx", mode: 0o600 });
@@ -58,17 +40,13 @@ export async function get(Key: string, hash: string) {
   const data = blobData !== null
     ? Buffer.from(blobData)
     : s3
-    ? Buffer.from(
-        await (
-          await s3.send(new GetObjectCommand({ Bucket, Key }))
-        ).Body!.transformToByteArray(),
-      )
+    ? await s3.get(Key)
     : await readFile(join(root, Key));
   ensure(digest(data) === hash, "File integrity check failed", 409);
   return data;
 }
 export async function discardUncommitted(Key: string) {
   if (blobs) await blobs.delete(Key);
-  else if (s3) await s3.send(new DeleteObjectCommand({ Bucket, Key }));
+  else if (s3) await s3.delete(Key);
   else await unlink(join(root, Key));
 }
