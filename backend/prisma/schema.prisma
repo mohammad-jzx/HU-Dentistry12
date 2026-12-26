@@ -155,3 +155,22 @@ model Settings {
   separate Boolean @default(true)
   zone     String  @default("Asia/Amman")
 }
+
+// Durable state and jobs for the Netlify deployment.
+model RuntimeState {
+  key       String   @id
+  value     String
+  expiresAt DateTime @db.Timestamptz(3)
+
+  @@index([expiresAt])
+}
+
+model StampJob {
+  code        String    @id
+  attempts    Int       @default(0)
+  availableAt DateTime @default(now()) @db.Timestamptz(3)
+  leaseUntil  DateTime? @db.Timestamptz(3)
+  leaseToken  String?
+
+  @@index([availableAt])
+}

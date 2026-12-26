@@ -1,6 +1,11 @@
 import { writeFile } from "node:fs/promises";
 const origin = process.env.API_ORIGIN;
 let proxy = "";
+if (process.env.HU_NETLIFY_DEPLOY === "true") {
+  await writeFile("frontend/dist/public/_redirects",
+    "/admin /index.html 200\n/admin/* /index.html 200\n/verify/* /index.html 200\n");
+  process.exit(0);
+}
 if (origin) {
   const url = new URL(origin);
   if (url.protocol !== "https:" || url.origin !== origin)

@@ -12,6 +12,7 @@ import {
   ensure,
   audit,
   digest,
+  netlify,
 } from "./core";
 import { route } from "./http";
 import { processFile } from "./isolate";
@@ -29,7 +30,9 @@ import {
 } from "../../shared/rules";
 import { values, register, transition, status, stampOnly } from "./records";
 import { get } from "./storage";
-export const queue = new Queue("stamp", { connection: { url: env.REDIS_URL } });
+import { enqueueStamps } from "./jobs";
+const bullQueue = netlify ? null : new Queue("stamp", { connection: { url: env.REDIS_URL } });
+export const queue = { close: async () => { await bullQueue?.close(); } };
 const rows = z.array(
   z.object({ filename: z.string(), metadata: metadata.optional() }),
 );
@@ -373,7 +376,11 @@ route("post", "/batches/:key/process", "write", async (r, s, a) => {
 });
 async function enqueue(records: { code: string }[]) {
   if (!records.length) return;
-  await queue.addBulk(
+  if (netlify) {
+    await enqueueStamps(records.map((c) => c.code));
+    return;
+  }
+  await bullQueue!.addBulk(
     records.map((c) => ({
       name: "stamp",
       data: { code: c.code },

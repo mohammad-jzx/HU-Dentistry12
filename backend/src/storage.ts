@@ -8,8 +8,12 @@ import {
   DeleteObjectCommand,
 } from "@aws-sdk/client-s3";
 import { digest, ensure } from "./core";
+import { getStore } from "@netlify/blobs";
 if (process.env.RENDER && process.env.NODE_ENV === "production" && !process.env.BUCKET)
   throw new Error("BUCKET is required on Render for shared persistent storage");
+const blobs = process.env.HU_NETLIFY_BLOBS === "true"
+  ? getStore({ name: "hu-private-files", consistency: "strong" })
+  : null;
 const root = process.env.STORAGE || "private",
   Bucket = process.env.BUCKET;
 const s3 = Bucket
@@ -23,7 +27,10 @@ export async function put(
   data: Buffer,
 ) {
   const Key = folder + "/" + randomUUID();
-  if (s3)
+  if (blobs) {
+    const result = await blobs.set(Key, Uint8Array.from(data).buffer, { onlyIfNew: true });
+    ensure(result.modified, "File already exists", 409);
+  } else if (s3)
     await s3.send(
       new PutObjectCommand({
         Bucket,
@@ -46,7 +53,11 @@ export async function get(Key: string, hash: string) {
     "$1",
   );
   ensure(/^(original|final|reference)\/[a-f0-9-]{36}$/.test(Key));
-  const data = s3
+  const blobData = blobs ? await blobs.get(Key, { type: "arrayBuffer" }) : null;
+  if (blobs) ensure(blobData !== null, "File not found", 404);
+  const data = blobData !== null
+    ? Buffer.from(blobData)
+    : s3
     ? Buffer.from(
         await (
           await s3.send(new GetObjectCommand({ Bucket, Key }))
@@ -57,6 +68,7 @@ export async function get(Key: string, hash: string) {
   return data;
 }
 export async function discardUncommitted(Key: string) {
-  if (s3) await s3.send(new DeleteObjectCommand({ Bucket, Key }));
+  if (blobs) await blobs.delete(Key);
+  else if (s3) await s3.send(new DeleteObjectCommand({ Bucket, Key }));
   else await unlink(join(root, Key));
 }

@@ -1,53 +1,10 @@
 import { Worker } from "bullmq";
-import { db, env, ensure, log, redis } from "./core";
-import { printedLayout } from "../../shared/rules";
-import { finalize } from "./records";
+import { db, env, log, redis } from "./core";
+import { processStamp } from "./stamp";
+if (!env.REDIS_URL) throw Error("REDIS_URL required for the standalone worker");
 const worker = new Worker(
   "stamp",
-  async (job) => {
-    const code = job.data.code;
-    const c = await db.certificate.findUniqueOrThrow({
-      where: { code },
-      include: {
-        group: {
-          select: {
-            owner: true,
-            confirmed: true,
-            preset: true,
-            employee: { select: { login: true, enabled: true, policy: true } },
-            layout: true,
-          },
-        },
-      },
-    });
-    if (c.state !== "Draft") return;
-    try {
-      const b = c.group;
-      ensure(
-        b?.confirmed &&
-          b.employee.enabled &&
-          b.employee.policy.grants.includes("write"),
-      );
-      await finalize(
-        {
-          id: b.owner,
-          login: b.employee.login,
-          grants: b.employee.policy.grants,
-          request: code,
-        },
-        c,
-        printedLayout.parse(b.layout.placement),
-        b.preset,
-      );
-    } catch (e) {
-      if (job.attemptsMade >= 2)
-        await db.certificate.updateMany({
-          where: { code, state: "Draft" },
-          data: { error: "Stamping failed" },
-        });
-      throw e;
-    }
-  },
+  (job) => processStamp(job.data.code, job.attemptsMade + 1),
   { connection: { url: env.REDIS_URL }, concurrency: 2 },
 );
 worker.on("failed", (j) => log.error({ id: j?.id }, "Stamp failed"));

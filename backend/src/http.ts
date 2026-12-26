@@ -5,14 +5,13 @@ import express, {
   type Response,
 } from "express";
 import helmet from "helmet";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import multer from "multer";
 import argon from "argon2";
 import swagger from "swagger-ui-express";
 import {
   db,
-  redis,
   env,
   staffOrigin,
   staffHost,
@@ -22,6 +21,8 @@ import {
   ensure,
   Problem,
   login,
+  password as passwordSchema,
+  encrypt,
   digest,
   audit,
   log,
@@ -29,6 +30,7 @@ import {
   type Actor,
 } from "./core";
 import { get } from "./storage";
+import { state } from "./state";
 import { processFile } from "./isolate";
 import { publicView, status } from "./records";
 import { codeSchema } from "../../shared/rules";
@@ -68,12 +70,7 @@ app.use(
 );
 app.use("/api/v1", api);
 async function limit(key: string, n: number, seconds = 60) {
-  const used = await redis.eval(
-    "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],ARGV[1]) end; return n",
-    1,
-    "limit:" + key,
-    seconds,
-  );
+  const used = await state.increment("limit:" + key, seconds);
   ensure(Number(used) <= n, "Too many requests", 429);
 }
 let uploads = 0;
@@ -108,7 +105,7 @@ export function route(
       )?.[1];
       ensure(token, "Sign in required", 401);
       const key = "session:" + digest(token),
-        raw = await redis.get(key);
+        raw = await state.get(key);
       ensure(raw, "Session expired", 401);
       const [id, version] = raw.split(":");
       const user = await db.employee.findUnique({
@@ -164,7 +161,7 @@ export function route(
 }
 route("get", "/health", "public", async () => {
   await db.$queryRaw`SELECT 1`;
-  await redis.ping();
+  await state.ping();
 });
 route("get", "/public/verify/:code/image", "public", async (r, s) => {
   await limit("image:" + r.ip, 60);
@@ -226,6 +223,29 @@ function isLocalAdmin(
 route("get", "/auth/options", "public", async (r) => ({
   localAdmin: localLogin(r),
 }));
+// One-time operator bootstrap. Disabled unless a random token is explicitly set.
+route("post", "/auth/bootstrap", "public", async (r, s) => {
+  const configured = process.env.HU_BOOTSTRAP_TOKEN;
+  ensure(configured && /^[a-f0-9]{64}$/.test(configured), "Not found", 404);
+  await limit("bootstrap:" + r.ip, 5, 900);
+  const input = z.object({
+    token: z.string().regex(/^[a-f0-9]{64}$/),
+    login,
+    password: passwordSchema,
+  }).strict().parse(r.body);
+  ensure(timingSafeEqual(Buffer.from(input.token, "hex"), Buffer.from(configured, "hex")),
+    "Forbidden", 403);
+  const token = otp(input.login);
+  const hash = await argon.hash(input.password);
+  await db.$transaction(async (tx) => {
+    ensure(await tx.employee.count() === 0, "Already initialized", 409);
+    await tx.employee.create({ data: {
+      login: input.login, hash, secret: encrypt(token.secret.base32), role: "Super",
+    } });
+    await audit(tx, undefined, "Bootstrap", undefined, s.locals.request);
+  }, { isolationLevel: "Serializable" });
+  return { uri: token.toString() };
+});
 route("post", "/auth/login", "public", async (r, s) => {
   await limit("login:" + r.ip, 15, 300);
   const credentials = z
@@ -252,7 +272,7 @@ route("post", "/auth/login", "public", async (r, s) => {
           token: credentials.token,
           window: 1,
         }) === null ||
-        !(await redis.set(
+        !(await state.set(
           "otp:" + digest(user.id + credentials.token),
           "1",
           "EX",
@@ -264,10 +284,10 @@ route("post", "/auth/login", "public", async (r, s) => {
     throw new Problem("Invalid credentials", 401);
   }
   const old = r.headers.cookie?.match(/(?:^|; )hu=([a-f0-9]{64})(?:;|$)/)?.[1];
-  if (old) await redis.del("session:" + digest(old));
+  if (old) await state.del("session:" + digest(old));
   const token = randomBytes(32).toString("hex");
   await audit(db, { ...user, grants: [], request: s.locals.request }, "Login");
-  await redis.set(
+  await state.set(
     "session:" + digest(token),
     user.id + ":" + user.version,
     "EX",
@@ -282,7 +302,7 @@ route("post", "/auth/login", "public", async (r, s) => {
   });
 });
 route("post", "/auth/logout", "", async (r, s, a) => {
-  await redis.del(s.locals.key);
+  await state.del(s.locals.key);
   s.clearCookie("hu");
   await audit(db, a, "Logout");
 });

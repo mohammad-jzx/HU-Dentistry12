@@ -1,5 +1,5 @@
 [build]
-  command = "npm run generate && npm run build && node scripts/netlify-routes.mjs"
+  command = "npm run generate && node scripts/netlify-prepare.mjs && npm run build && node scripts/netlify-routes.mjs"
   publish = "frontend/dist/public"
 
 [build.environment]

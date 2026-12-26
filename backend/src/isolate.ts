@@ -1,6 +1,6 @@
 import { scan } from "./scan";
 import { fork } from "node:child_process";
-import { Problem, ensure } from "./core";
+import { Problem, ensure, netlify } from "./core";
 import type { Layout, Dimensions } from "../../shared/rules";
 type Result<T> = T extends "inspect"
   ? Dimensions
@@ -23,8 +23,8 @@ export async function processFile<
   try {
     if (task !== "stamp" && task !== "preview") await scan(data);
     return await new Promise<Result<T>>((resolve, reject) => {
-      const child = fork("backend/src/parser.ts", [], {
-        execArgv: ["--import", "tsx", "--max-old-space-size=256"],
+      const child = fork(netlify ? "netlify/runtime/parser.cjs" : "backend/src/parser.ts", [], {
+        execArgv: netlify ? ["--max-old-space-size=256"] : ["--import", "tsx", "--max-old-space-size=256"],
         serialization: "advanced",
         env: {
           PATH: process.env.PATH,

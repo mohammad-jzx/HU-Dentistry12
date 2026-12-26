@@ -30,6 +30,7 @@ const staff = import.meta.env.DEV
   ? location.hostname === "admin.localhost"
   : import.meta.env.MODE === "staff";
 const Admin = lazy(() => import("./Admin"));
+const Setup = lazy(() => import("./Setup"));
 document.title =
   (staff
     ? t("Staff portal", "بوابة الموظفين")
@@ -324,6 +325,8 @@ function Result({ code }: { code: string }) {
   );
 }
 function StaffPortal() {
+  const location = useLocation();
+  if (location.pathname === "/admin/setup" && !previewOnly) return <Setup />;
   return (
                 previewOnly ? (
                   <main className="staff-background">

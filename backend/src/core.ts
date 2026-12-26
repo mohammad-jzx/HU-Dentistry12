@@ -8,7 +8,9 @@ import {
   createDecipheriv,
 } from "node:crypto";
 import pino from "pino";
+import { getConnectionString } from "@netlify/database";
 import { TOTP } from "otpauth";
+export const netlify = process.env.HU_NETLIFY_DEPLOY === "true";
 export const prod = process.env.NODE_ENV === "production";
 export const env = z
   .object({
@@ -16,17 +18,22 @@ export const env = z
     VERIFY_ORIGIN: z.string().url().startsWith("https://"),
     KEY: z.string().regex(/^[a-f0-9]{64}$/),
     DATABASE_URL: z.string().url(),
-    REDIS_URL: z.string().url(),
+    REDIS_URL: z.string().url().optional(),
     MAX_MB: z.coerce.number().int().min(1).max(50).default(15),
   })
-  .parse(process.env);
+  .parse({
+    ...process.env,
+    DATABASE_URL: process.env.HU_NETLIFY_DATABASE === "true"
+      ? getConnectionString()
+      : process.env.DATABASE_URL,
+  });
 if (
   [env.ORIGIN, env.VERIFY_ORIGIN].some((v) => new URL(v).origin !== v) ||
   (prod &&
     (env.ORIGIN !== env.VERIFY_ORIGIN ||
       /localhost|\.invalid/.test(env.ORIGIN) ||
       /^(.)\1+$/.test(env.KEY) ||
-      !new URL(env.REDIS_URL).password ||
+      (!netlify && (!env.REDIS_URL || !new URL(env.REDIS_URL).password)) ||
       !new URL(env.DATABASE_URL).password))
 )
   throw Error("Invalid origin or credentials");
@@ -46,9 +53,12 @@ if (separateStaffHost)
   staffUrl.hostname = "admin." + staffUrl.hostname;
 export const staffOrigin = staffUrl.origin;
 export const staffHost = staffUrl.host;
-export const db = new PrismaClient(),
+export const db = new PrismaClient({ datasources: { db: { url: env.DATABASE_URL } } }),
   log = pino(),
-  redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
+  redis = new Redis(env.REDIS_URL || "redis://127.0.0.1:6379", {
+    maxRetriesPerRequest: 2,
+    lazyConnect: netlify,
+  });
 export const digest = (b: Buffer | string) =>
   createHash("sha256").update(b).digest("hex");
 export class Problem extends Error {
