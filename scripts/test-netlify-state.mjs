@@ -53,8 +53,13 @@ try {
       .set("Origin", "https://example.test").set("X-HU", "1")
       .send({ token: process.env.HU_BOOTSTRAP_TOKEN, login: "testadmin", password: "isolated-test-password-123" });
     assert.equal(bootstrap.status, 200, JSON.stringify(bootstrap.body.error));
-    assert.match(bootstrap.body.uri, /^otpauth:\/\/totp\//);
+    assert.equal(bootstrap.body.ok, true);
     assert.equal(await db.employee.count(), 1);
+    const login = await request(app).post("/api/v1/auth/login")
+      .set("Origin", "https://example.test").set("X-HU", "1")
+      .send({ login: "testadmin", password: "isolated-test-password-123" });
+    assert.equal(login.status, 200, JSON.stringify(login.body.error));
+    assert.ok(login.headers["set-cookie"]);
     const repeat = await request(app).post("/api/v1/auth/bootstrap")
       .set("Origin", "https://example.test").set("X-HU", "1")
       .send({ token: process.env.HU_BOOTSTRAP_TOKEN, login: "testadmin", password: "isolated-test-password-123" });

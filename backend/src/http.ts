@@ -17,12 +17,10 @@ import {
   staffHost,
   separateStaffHost,
   prod,
-  otp,
   ensure,
   Problem,
   login,
   password as passwordSchema,
-  encrypt,
   digest,
   audit,
   log,
@@ -251,16 +249,15 @@ route("post", "/auth/bootstrap", "public", async (r, s) => {
   }).strict().parse(r.body);
   ensure(timingSafeEqual(Buffer.from(input.token, "hex"), Buffer.from(configured, "hex")),
     "Forbidden", 403);
-  const token = otp(input.login);
   const hash = await argon.hash(input.password);
   await db.$transaction(async (tx) => {
     ensure(await tx.employee.count() === 0, "Already initialized", 409);
     await tx.employee.create({ data: {
-      login: input.login, hash, secret: encrypt(token.secret.base32), role: "Super",
+      login: input.login, hash, role: "Super",
     } });
     await audit(tx, undefined, "Bootstrap", undefined, s.locals.request);
   }, { isolationLevel: "Serializable" });
-  return { uri: token.toString() };
+  return { ok: true };
 });
 route("post", "/auth/login", "public", async (r, s) => {
   await limit("login:" + r.ip, 15, 300);
@@ -268,33 +265,15 @@ route("post", "/auth/login", "public", async (r, s) => {
     .object({
       login,
       password: z.string().max(128),
-      token: z
-        .string()
-        .regex(/^\d{6}$/)
-        .optional(),
     })
     .parse(r.body);
   await limit("user:" + digest(credentials.login), 10, 300);
   const user = await db.employee.findUnique({
     where: { login: credentials.login },
   });
-  const passwordOnly = isLocalAdmin(r, user);
   if (
     !user?.enabled ||
-    !(await argon.verify(user.hash, credentials.password)) ||
-    (!passwordOnly &&
-      (!credentials.token ||
-        otp(user.login, user.secret).validate({
-          token: credentials.token,
-          window: 1,
-        }) === null ||
-        !(await state.set(
-          "otp:" + digest(user.id + credentials.token),
-          "1",
-          "EX",
-          100,
-          "NX",
-        ))))
+    !(await argon.verify(user.hash, credentials.password))
   ) {
     await audit(db, undefined, "Login failed", undefined, s.locals.request);
     throw new Problem("Invalid credentials", 401);

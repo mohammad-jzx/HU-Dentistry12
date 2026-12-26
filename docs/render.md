@@ -15,7 +15,7 @@ The root render.yaml defines an API, a background worker and PostgreSQL. It is a
 2. In the Render dashboard select New → Blueprint, connect the GitHub repository and review the plan and costs. Enter the requested secret values. The worker references the API environment variables.
 3. The API runs Prisma migrations before deploy. Wait for the API and worker to become healthy. Check the API health endpoint at its public URL plus /api/v1/health.
 4. In Netlify add API_ORIGIN with the Render API's HTTPS origin, without a trailing slash. Trigger a fresh build so the generated proxy rewrite uses it. Keep the site origin set to https://dentistry-hu.netlify.app.
-5. Bootstrap the first administrator from the protected Render API shell using `npm run admin -- employee.login` with HU_PASSWORD supplied privately for that invocation. The command prints a TOTP enrollment URI. Enroll it in your authenticator, clear the terminal and unset HU_PASSWORD. Do not paste credentials or the URI into chat or logs.
+5. Bootstrap the first administrator from the protected Render API shell using `npm run admin -- employee.login` with HU_PASSWORD supplied privately for that invocation. Unset HU_PASSWORD after the command. Do not paste credentials into chat or logs.
 6. Test /admin login, logout and public verification with fictional data. Netlify proxy rewrites have a 26-second timeout, so test uploads and batch operations against that limit.
 
 ## Before institutional use

@@ -10,8 +10,6 @@ import {
   staffOrigin,
   db,
   redis,
-  otp,
-  encrypt,
   env,
   identifier,
 } from "../src/core";
@@ -47,19 +45,17 @@ const get = (path: string, cookie = "") =>
 const names: string[] = [];
 async function account(role: string) {
   const login = randomUUID(),
-    password = randomUUID(),
-    token = otp(login);
+    password = randomUUID();
   names.push(login);
   await db.employee.create({
     data: {
       login,
       role,
       hash: await argon.hash(password),
-      secret: encrypt(token.secret.base32),
     },
   });
   const response = await post("/auth/login")
-    .send({ login, password, token: token.generate() })
+    .send({ login, password })
     .expect(200);
   return String(response.headers["set-cookie"]).split(";")[0];
 }

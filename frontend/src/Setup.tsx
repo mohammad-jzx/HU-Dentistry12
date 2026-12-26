@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api, Button, message, t } from "./common";
 
 export default function Setup() {
-  const [uri, setUri] = useState("");
+  const [created, setCreated] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   return (
@@ -11,10 +11,9 @@ export default function Setup() {
       <div className="staff-shell">
         <div className="login panel">
           <h1>{t("Initial administrator setup", "إعداد المدير الأول")}</h1>
-          {uri ? (
+          {created ? (
             <>
-              <p>{t("Enroll this secret privately in your authenticator, then sign in.", "أضف هذا المفتاح إلى تطبيق المصادقة بشكل خاص ثم سجّل الدخول.")}</p>
-              <p dir="ltr" style={{ overflowWrap: "anywhere" }}>{new URL(uri).searchParams.get("secret")}</p>
+              <p>{t("Administrator created successfully.", "تم إنشاء حساب المدير بنجاح.")}</p>
               <Link to="/admin">{t("Go to sign in", "الذهاب لتسجيل الدخول")}</Link>
             </>
           ) : (
@@ -25,9 +24,9 @@ export default function Setup() {
               setBusy(true);
               setError("");
               try {
-                const response = await api.post<{ uri: string }>("/auth/bootstrap", data);
+                await api.post("/auth/bootstrap", data);
                 form.reset();
-                setUri(response.data.uri);
+                setCreated(true);
               } catch (e) { setError(message(e)); }
               finally { setBusy(false); }
             }}>

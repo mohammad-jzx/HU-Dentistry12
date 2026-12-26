@@ -1,7 +1,7 @@
 import argon from "argon2";
 import { z } from "zod";
 import { route } from "./http";
-import { db, login, password, otp, encrypt, audit, ensure } from "./core";
+import { db, login, password, audit, ensure } from "./core";
 import { field } from "../../shared/rules";
 const role = z.enum(["Super", "Officer", "Approver", "Auditor"]);
 route("get", "/employees", "manage", async () => ({
@@ -13,7 +13,6 @@ route("get", "/employees", "manage", async () => ({
 }));
 route("post", "/employees", "manage", async (r, s, a) => {
   const m = z.object({ login, password, role }).parse(r.body),
-    token = otp(m.login),
     hash = await argon.hash(m.password);
   await db.$transaction(async (t) => {
     await t.employee.create({
@@ -21,12 +20,11 @@ route("post", "/employees", "manage", async (r, s, a) => {
         login: m.login,
         role: m.role,
         hash,
-        secret: encrypt(token.secret.base32),
       },
     });
     await audit(t, a, "Created employee", undefined, m.login + " " + m.role);
   });
-  return { enrollment: token.toString() };
+  return { ok: true };
 });
 route("patch", "/employees", "manage", async (r, s, a) => {
   const m = z.object({ login, role, enabled: z.boolean() }).parse(r.body);

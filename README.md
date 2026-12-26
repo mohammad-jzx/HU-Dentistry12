@@ -32,7 +32,7 @@ The generator refuses to overwrite an existing .env. It generates random develop
 
 ## First administrator
 
-Fresh checkouts have no built-in passwords. The existing local workspace has a separately provisioned admin account. Its password is not stored in source control. The ignored local .env can specify LOCAL_ADMIN_ID to enable password-only login for that single Super account named admin on loopback hu_dev at admin.localhost:5173. Production and other employees still require TOTP. To restore TOTP for the local account, perform operator recovery to enroll the authenticator, remove LOCAL_ADMIN_ID and restart the API. Use a trusted private terminal. Choose a unique login and a 14–128 character password from a password manager. The credential prompt avoids putting the password in shell history.
+Fresh checkouts have no built-in passwords. The existing local workspace has a separately provisioned admin account. Its password is not stored in source control. Staff sign in with their login and password. Use a trusted private terminal. Choose a unique login and a 14–128 character password from a password manager. The credential prompt avoids putting the password in shell history.
 
 ```powershell
 $credential = Get-Credential -UserName "employee.login" -Message "Create first HU-Dentistry administrator"
@@ -41,7 +41,7 @@ try { npm.cmd run admin -- $credential.UserName }
 finally { Remove-Item Env:HU_PASSWORD; Remove-Variable credential }
 ```
 
-Enroll the secret from the displayed otpauth URI directly in your authenticator. Keep it off shared screens, logs and web QR generators. Sign in and create a separate Officer and Approver. Initialization refuses to run while an enabled account exists. For authorized recovery after independent identity verification use the same private prompt and append `recover` after the existing login. Recovery replaces both factors and invalidates old sessions. It does not enable disabled accounts. Restrict shell and database access accordingly.
+Sign in with the new account. Sign in and create a separate Officer and Approver. Initialization refuses to run while an enabled account exists. For authorized recovery after independent identity verification use the same private prompt and append `recover` after the existing login. Recovery replaces the password and invalidates old sessions. It does not enable disabled accounts. Restrict shell and database access accordingly.
 
 ## Repository and guides
 
@@ -71,6 +71,6 @@ The public portal is at `/` and staff sign-in is at `/admin` on the same site. N
 
 Deploy from the repository root using `netlify.toml`. The build publishes `frontend/dist/public` and generates the SPA rewrite. Set `API_ORIGIN` in Netlify to the HTTPS origin of the separately hosted Express API, without a trailing slash. The generated rewrite proxies `/api/*` to that origin. Without it, API requests return 404 and sign-in and verification cannot work.
 
-On the production API set `ORIGIN` and `VERIFY_ORIGIN` to the exact public site origin (for example `https://dentistry-hu.netlify.app`) and leave `STAFF_SEPARATE_HOST` unset or set it to `false`. Configure the database, Redis, storage and worker as described in the operations guide. The bundled Caddy configuration retains the legacy host routing. For Netlify, expose the Express API through an HTTPS reverse proxy that forwards /api/* to the backend. Test login with TOTP, session persistence, logout, and verification through the public site after deployment. Netlify serves the frontend and proxy only. Keep server secrets on the backend.
+On the production API set `ORIGIN` and `VERIFY_ORIGIN` to the exact public site origin (for example `https://dentistry-hu.netlify.app`) and leave `STAFF_SEPARATE_HOST` unset or set it to `false`. Configure the database, Redis, storage and worker as described in the operations guide. The bundled Caddy configuration retains the legacy host routing. For Netlify, expose the Express API through an HTTPS reverse proxy that forwards /api/* to the backend. Test login, session persistence, logout, and verification through the public site after deployment. Netlify serves the frontend and proxy only. Keep server secrets on the backend.
 
 The Docker deployment retains its existing separate staff host. Local development retains `admin.localhost` by default. To test the shared-host API locally, set `STAFF_SEPARATE_HOST=false` in the API environment and use `http://localhost:5173/admin`. The local password-only exception remains limited to the legacy loopback staff configuration.

@@ -1,5 +1,4 @@
 import { test, expect } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
@@ -12,7 +11,7 @@ if (
 )
   throw Error("Local test only");
 test("public verification and Arabic RTL", async ({ page }) => {
-  const db = new PrismaClient();
+  const { db } = await import("../backend/src/core");
   const c = await db.certificate.findFirstOrThrow({
     where: { state: "Active", expires: null, name: { not: "" } },
   });
@@ -37,17 +36,15 @@ test("public verification and Arabic RTL", async ({ page }) => {
 });
 test("staff registers, previews and submits PDF", async ({ page, browser }) => {
   test.setTimeout(120000);
-  const { db, otp, encrypt, redis } = await import("../backend/src/core");
+  const { db, redis } = await import("../backend/src/core");
   const reviewer = randomUUID();
   const login = randomUUID(),
-    password = randomUUID(),
-    secret = otp(login);
+    password = randomUUID();
   await db.employee.create({
     data: {
       login,
       role: "Officer",
       hash: await argon.hash(password),
-      secret: encrypt(secret.secret.base32),
     },
   });
   page.on("pageerror", (e) => console.log(e.message));
@@ -58,7 +55,6 @@ test("staff registers, previews and submits PDF", async ({ page, browser }) => {
     await page.screenshot({ path: ".local/staff-updated.png" });
     await page.locator("[name=login]").fill(login, { timeout: 10000 });
     await page.locator("[name=password]").fill(password);
-    await page.locator("[name=token]").fill(secret.generate());
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.locator(".workflow-grid").waitFor();
     await page.screenshot({ path: ".local/workflows.png" });
@@ -218,19 +214,16 @@ test("staff registers, previews and submits PDF", async ({ page, browser }) => {
     const batch = page.url().split("/").at(-1)!;
     const code = await page.locator("tbody a").first().innerText();
     const review = await browser.newPage();
-    const token = otp(reviewer);
     await db.employee.create({
       data: {
         login: reviewer,
         role: "Approver",
         hash: await argon.hash(password),
-        secret: encrypt(token.secret.base32),
       },
     });
     await review.goto("http://admin.localhost:5173/");
     await review.locator("[name=login]").fill(reviewer);
     await review.locator("[name=password]").fill(password);
-    await review.locator("[name=token]").fill(token.generate());
     await review.getByRole("button", { name: "Sign in" }).click();
     await review.getByRole("link", { name: "Pending Activations" }).click();
     await review.getByText("More filters").click();

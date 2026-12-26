@@ -5,12 +5,9 @@ import { z } from "zod";
 import {
   randomBytes,
   createHash,
-  createCipheriv,
-  createDecipheriv,
 } from "node:crypto";
 import pino from "pino";
 import { getConnectionString } from "@netlify/database";
-import { TOTP } from "otpauth";
 export const netlify = process.env.HU_NETLIFY_DEPLOY === "true";
 export const prod = process.env.NODE_ENV === "production";
 export const env = z
@@ -89,34 +86,6 @@ export function identifier(year: string) {
       (n) => "0123456789ABCDEFGHJKMNPQRSTVWXYZ"[n & 31],
     ).join("")
   );
-}
-export function encrypt(secret: string) {
-  const iv = randomBytes(12),
-    c = createCipheriv("aes-256-gcm", Buffer.from(env.KEY, "hex"), iv);
-  return Buffer.concat([
-    iv,
-    c.update(secret),
-    c.final(),
-    c.getAuthTag(),
-  ]).toString("base64");
-}
-export function otp(login: string, stored?: string) {
-  if (!stored) return new TOTP({ issuer: "HU-Dentistry", label: login });
-  const b = Buffer.from(stored, "base64"),
-    d = createDecipheriv(
-      "aes-256-gcm",
-      Buffer.from(env.KEY, "hex"),
-      b.subarray(0, 12),
-    );
-  d.setAuthTag(b.subarray(-16));
-  return new TOTP({
-    issuer: "HU-Dentistry",
-    label: login,
-    secret: Buffer.concat([
-      d.update(b.subarray(12, -16)),
-      d.final(),
-    ]).toString(),
-  });
 }
 export type Actor = {
   localAdmin?: boolean;

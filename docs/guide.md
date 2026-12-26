@@ -6,7 +6,7 @@ Open the portal on the agreed university domain. Enter the whole printed ID or s
 
 ## Prepare a certificate
 
-1. Sign in on the dedicated admin subdomain (locally http://admin.localhost:5173/) with the assigned account and current authenticator code. The dashboard reflects stored records. Use All Certificates to search or export the current page if permitted.
+1. Sign in on the dedicated admin subdomain (locally http://admin.localhost:5173/) with the assigned account and password. The dashboard reflects stored records. Use All Certificates to search or export the current page if permitted.
 2. Choose Upload certificates → One certificate. Drop one finished, unsigned, single-page PDF or ordinary 8-bit sRGB PNG/JPEG. Prefer PDF. Get a clean export from the designer if the file has signatures, forms, annotations, scripts or encryption. Keep the original with the designer.
 3. Select Upload & position stamps. For individual files, no name, graduation year or other student data is required. The server assigns a unique verification ID using the registration year and generates the QR. After activation, anyone with the ID can see an image of the stamped document including all visible personal details. Review the content before approval. Older detailed records and spreadsheet batches retain their metadata.
 4. Click the desired center of the QR code, then the desired center of the verification ID. Drag each independently. Place the transparent QR on an uncluttered light background with space around it. Select the QR and drag its corner to resize. Change the active tool to place either item again. Reset clears both positions. Preview is available after both are placed. For keyboard positioning, open Fine positioning and text style and enter coordinates for each item.
@@ -39,4 +39,4 @@ Review each linked original and confirm the common layout and recipient map. Con
 
 ## Accounts and policy
 
-Super administrators manage accounts, role grants, types, display zone and the approval rule. Hand each employee their enrollment secret through a protected channel separate from their password. Configure a standard time-based authenticator and dismiss the one-time secret. Removing access or changing an employee role invalidates their sessions. Keep a second named administrator for continuity. Review role changes and exports in Audit Logs. Sign out when finished by selecting the login with the exit icon.
+Super administrators manage accounts, role grants, types, display zone and the approval rule. Share initial passwords through a protected channel. Removing access or changing an employee role invalidates their sessions. Keep a second named administrator for continuity. Review role changes and exports in Audit Logs. Sign out when finished by selecting the login with the exit icon.

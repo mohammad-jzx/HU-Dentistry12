@@ -15,7 +15,7 @@ Generate each secret privately with `node -e "console.log(require('crypto').rand
 
 The build applies Prisma migrations to the production Netlify Database when the flag is enabled. Review migrations and take a backup before subsequent production schema changes. Deploy previews must not have the production flag or secrets.
 
-After publishing, open `/admin/setup`, enter the setup token and a strong password, and enroll the displayed secret in your authenticator. The secret is shown once. Then remove the bootstrap token and sign in at `/admin`.
+After publishing, open `/admin/setup`, enter the setup token and a strong password, to create the administrator. Then remove the bootstrap token and sign in at `/admin`.
 
 ## Validation and operational limits
 

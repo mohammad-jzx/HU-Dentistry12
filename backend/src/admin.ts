@@ -1,4 +1,4 @@
-import { db, login, password, encrypt, otp, audit } from "./core";
+import { db, login, password, audit } from "./core";
 import argon from "argon2";
 const name = login.parse(process.argv[2]),
   recover = process.argv[3] === "recover";
@@ -7,10 +7,9 @@ if (
   !password.safeParse(process.env.HU_PASSWORD).success
 )
   throw Error("Set HU_PASSWORD to 14–128 characters for this invocation");
-const token = otp(name),
-  data = {
+const data = {
     hash: await argon.hash(process.env.HU_PASSWORD),
-    secret: encrypt(token.secret.base32),
+    secret: null,
   };
 await db.$transaction(
   async (t) => {
@@ -36,5 +35,5 @@ await db.$transaction(
   },
   { isolationLevel: "Serializable" },
 );
-console.log("Enroll privately, then clear terminal history", token.toString());
+console.log("Administrator account saved.");
 process.exit(0);

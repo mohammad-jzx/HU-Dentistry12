@@ -8,7 +8,7 @@ The API authenticates each administrative request using a fresh Redis session lo
 
 |Entity|Purpose and constraints|
 |---|---|
-|Employee, Role|Unique login, encrypted TOTP, Argon2id hash, enabled flag, session version, one assigned role and its grants array|
+|Employee, Role|Unique login, Argon2id hash, enabled flag, session version, one assigned role and its grants array|
 |Kind, Certificate|Type catalog and UUID record. Unique immutable code, URL and original key. Searchable metadata columns and structured optional JSON. Hashes, final key, placement, state, revision, successor link, preset version and issuance snapshot|
 |Reference, Preset|Optional independent private reference file. Unique name and version, normalized coordinates, source dimensions, author, archive and timestamps|
 |Batch|Owner, immutable selected version, bounded manifest and confirmation. Unique batch and filename pairing on Certificate|

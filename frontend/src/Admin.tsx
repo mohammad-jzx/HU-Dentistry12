@@ -45,9 +45,6 @@ function Login() {
   if (!policy.data)
     return <Notice busy={policy.isLoading} error={policy.error} />;
   const login = name ?? (policy.data.localAdmin ? "admin" : "");
-  const local =
-    policy.data.localAdmin &&
-    (!login.trim() || login.trim().toLowerCase() === "admin");
   return (
     <main className="staff-background">
       <div className="staff-shell">
@@ -69,7 +66,7 @@ function Login() {
               "سجّل الدخول لختم الشهادات وإدارتها.",
             )}
           </p>
-          {(local ? ["login", "password"] : ["login", "password", "token"]).map(
+          {(["login", "password"]).map(
             (k) => (
               <div className="login-field" key={k}>
                 <label htmlFor={"staff-" + k}>{label(k)}</label>
@@ -85,13 +82,7 @@ function Login() {
                             setName(e.target.value),
                         }
                       : {})}
-                    autoComplete={
-                      k === "token"
-                        ? "one-time-code"
-                        : k === "login"
-                          ? "username"
-                          : "current-password"
-                    }
+                    autoComplete={k === "login" ? "username" : "current-password"}
                     type={k === "password" && !visible ? "password" : "text"}
                   />
                   {k === "password" && (
@@ -314,8 +305,7 @@ function Accounts({ user }: { user: User }) {
       users: { login: string; enabled: boolean; role: string }[];
       roles: { name: string; grants: string[] }[];
     }>("/employees"),
-    a = useAction(),
-    [uri, show] = useState("");
+    a = useAction();
   const options = q.data?.roles.map((r) => (
     <option key={r.name} value={r.name}>
       {label(r.name)}
@@ -332,7 +322,7 @@ function Accounts({ user }: { user: User }) {
           const f = e.currentTarget,
             data = Object.fromEntries(new FormData(f));
           a.run(async () => {
-            show((await api.post("/employees", data)).data.enrollment);
+            await api.post("/employees", data);
             f.reset();
           });
         }}
@@ -366,16 +356,6 @@ function Accounts({ user }: { user: User }) {
         </div>
         <Button disabled={a.busy}>{t("Create account", "إنشاء حساب")}</Button>
       </form>
-      {uri && (
-        <div className="panel break-all">
-          {t(
-            "Enroll privately using the authenticator secret",
-            "أدخل المفتاح في تطبيق المصادقة بشكل خاص",
-          )}{" "}
-          <code>{new URL(uri).searchParams.get("secret")}</code>
-          <Button onClick={() => show("")}>{t("Dismiss", "إخفاء")}</Button>
-        </div>
-      )}
       <div className="panel">
         {q.data?.users.map((u) => (
           <form

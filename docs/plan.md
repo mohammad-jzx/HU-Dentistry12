@@ -2,7 +2,7 @@
 The workspace contains a circular red and green bilingual faculty mark only. No certificate geometry or asset authorization can be inferred. Use text branding and synthetic preservation fixtures. Scope is registration of finished single-page documents with exactly two additions.
 
 1. Separate Vite client, Express API, BullMQ worker and shared validation. PostgreSQL owns durable state. Redis owns expiring sessions, counters and queue delivery. Private blobs use generated keys and hashes.
-2. Model employees with one assigned role and permission sets, version sessions for immediate invalidation, require TOTP, origin checks and request headers. Restrict account bootstrap and recovery to trusted operators.
+2. Model employees with one assigned role and permission sets, version sessions for immediate invalidation, require password authentication, origin checks and request headers. Restrict account bootstrap and recovery to trusted operators.
 3. Validate type-specific metadata and inspect bytes before storing. Link each certificate to a type, preparer, source, optional batch and immutable preset version. Keep searchable fields indexed.
 4. Allocate cryptographic year IDs with unique constraints and retry. Encode configured HTTPS URLs only.
 5. Preview oriented pixels or PDF crop in Konva. Normalize x by displayed width and y by height. Scale square QR and text by width. Validate bounds and collisions independently on server.

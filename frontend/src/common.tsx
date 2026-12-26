@@ -77,7 +77,6 @@ export const label = (k: string) =>
           expires: "Expiration date",
           code: "Certificate ID",
           student: "Student number",
-          token: "Authenticator code",
           graduation: "Graduation year",
           completion: "Completion year",
           Pending: "Pending activation",
