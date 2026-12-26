@@ -40,6 +40,7 @@ export const config: Config = {
     "../../node_modules/color*/**",
     "../../node_modules/simple-swizzle/**",
     "../../node_modules/is-arrayish/**",
+    "../../node_modules/argon2/**",
     "../../node_modules/.prisma/client/**",
     "../../node_modules/@prisma/client/**",
   ],

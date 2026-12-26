@@ -27,6 +27,8 @@ try {
     HU_NETLIFY_BLOBS: "false", NODE_ENV: "test",
     ORIGIN: "https://example.test", VERIFY_ORIGIN: "https://example.test",
     KEY: randomBytes(32).toString("hex"),
+    HU_BOOTSTRAP_TOKEN: randomBytes(32).toString("hex"),
+    STAFF_SEPARATE_HOST: "false",
   });
   const migration = spawnSync(process.execPath, [
     "node_modules/prisma/build/index.js", "migrate", "deploy",
@@ -43,6 +45,20 @@ try {
     assert.equal(await state.get("test:nonce"), "a");
     await state.del("test:nonce");
     assert.equal(await state.get("test:nonce"), null);
+    const { app } = await import("../backend/src/routes.ts");
+    const { default: request } = await import("supertest");
+    const health = await request(app).get("/api/v1/health");
+    assert.equal(health.status, 200, JSON.stringify(health.body));
+    const bootstrap = await request(app).post("/api/v1/auth/bootstrap")
+      .set("Origin", "https://example.test").set("X-HU", "1")
+      .send({ token: process.env.HU_BOOTSTRAP_TOKEN, login: "testadmin", password: "isolated-test-password-123" });
+    assert.equal(bootstrap.status, 200, JSON.stringify(bootstrap.body.error));
+    assert.match(bootstrap.body.uri, /^otpauth:\/\/totp\//);
+    assert.equal(await db.employee.count(), 1);
+    const repeat = await request(app).post("/api/v1/auth/bootstrap")
+      .set("Origin", "https://example.test").set("X-HU", "1")
+      .send({ token: process.env.HU_BOOTSTRAP_TOKEN, login: "testadmin", password: "isolated-test-password-123" });
+    assert.equal(repeat.status, 409);
     console.log("Netlify state smoke test passed");
   } finally { await db.$disconnect(); }
 } finally {

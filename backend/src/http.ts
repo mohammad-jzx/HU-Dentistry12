@@ -353,7 +353,12 @@ export function finish() {
       ).catch(() => log.error("Audit unavailable"));
     if (status === 500)
       log.error(
-        { request: s.locals.request, kind: e.name, code: e.code },
+        {
+          request: s.locals.request,
+          kind: e.name,
+          code: e.code ?? e.errorCode,
+          prismaEngineMissing: /could not locate.*(?:query engine|engine)/i.test(String(e.message)),
+        },
         "Request failed",
       );
     s.status(status).json({
