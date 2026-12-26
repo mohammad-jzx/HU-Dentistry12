@@ -37,7 +37,13 @@ export const verificationUrl = (code: string) =>
   "/verify/" +
   code;
 const staffUrl = new URL(env.ORIGIN);
-staffUrl.hostname = "admin." + staffUrl.hostname;
+// Development keeps its existing loopback staff host by default.
+export const separateStaffHost =
+  process.env.STAFF_SEPARATE_HOST === undefined
+    ? !prod
+    : process.env.STAFF_SEPARATE_HOST === "true";
+if (separateStaffHost)
+  staffUrl.hostname = "admin." + staffUrl.hostname;
 export const staffOrigin = staffUrl.origin;
 export const staffHost = staffUrl.host;
 export const db = new PrismaClient(),

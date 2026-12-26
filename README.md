@@ -64,3 +64,13 @@ Enroll the secret from the displayed otpauth URI directly in your authenticator.
 - [Fictional stamped PDF](docs/examples/stamped.pdf) and [rendered output](docs/examples/stamped.png)
 
 Do not issue official documents until the deployment gates in the operations guide have been met.
+
+## Netlify with a shared domain
+
+The public portal is at `/` and staff sign-in is at `/admin` on the same site. No additional Netlify site or subdomain is needed. The admin link is intentionally absent from the public navigation. Access to records and actions requires a valid server session and permissions.
+
+Deploy from the repository root using `netlify.toml`. The build publishes `frontend/dist/public` and generates the SPA rewrite. Set `API_ORIGIN` in Netlify to the HTTPS origin of the separately hosted Express API, without a trailing slash. The generated rewrite proxies `/api/*` to that origin. Without it, API requests return 404 and sign-in and verification cannot work.
+
+On the production API set `ORIGIN` and `VERIFY_ORIGIN` to the exact public site origin (for example `https://dentistry-hu.netlify.app`) and leave `STAFF_SEPARATE_HOST` unset or set it to `false`. Configure the database, Redis, storage and worker as described in the operations guide. The bundled Caddy configuration retains the legacy host routing. For Netlify, expose the Express API through an HTTPS reverse proxy that forwards /api/* to the backend. Test login with TOTP, session persistence, logout, and verification through the public site after deployment. Netlify serves the frontend and proxy only. Keep server secrets on the backend.
+
+The Docker deployment retains its existing separate staff host. Local development retains `admin.localhost` by default. To test the shared-host API locally, set `STAFF_SEPARATE_HOST=false` in the API environment and use `http://localhost:5173/admin`. The local password-only exception remains limited to the legacy loopback staff configuration.

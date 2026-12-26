@@ -16,6 +16,7 @@ import {
   env,
   staffOrigin,
   staffHost,
+  separateStaffHost,
   prod,
   otp,
   ensure,
@@ -52,6 +53,7 @@ app.use(
     if (
       !publicRequest &&
       !localDocs &&
+      separateStaffHost &&
       req.get("host")?.toLowerCase() !== staffHost
     )
       throw new Problem("Not found", 404);

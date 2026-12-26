@@ -29,7 +29,7 @@ const previewOnly = import.meta.env.VITE_PREVIEW_ONLY === "true";
 const staff = import.meta.env.DEV
   ? location.hostname === "admin.localhost"
   : import.meta.env.MODE === "staff";
-const Admin = staff ? lazy(() => import("./Admin")) : null;
+const Admin = lazy(() => import("./Admin"));
 document.title =
   (staff
     ? t("Staff portal", "بوابة الموظفين")
@@ -323,16 +323,8 @@ function Result({ code }: { code: string }) {
     </section>
   );
 }
-function App() {
+function StaffPortal() {
   return (
-    <>
-      <Header />
-      <Suspense fallback={<Notice busy />}>
-        {Admin ? (
-          <Routes>
-            <Route
-              path="/admin/*"
-              element={
                 previewOnly ? (
                   <main className="staff-background">
                     <div className="staff-shell">
@@ -353,12 +345,27 @@ function App() {
                 ) : (
                   <Admin />
                 )
-              }
+  );
+}
+function App() {
+  return (
+    <>
+      <Header />
+      <Suspense fallback={<Notice busy />}>
+        {staff ? (
+          <Routes>
+            <Route
+              path="/admin/*"
+              element={<StaffPortal />}
             />
             <Route path="*" element={<Navigate replace to="/admin" />} />
           </Routes>
         ) : (
           <Routes>
+            <Route
+              path="/admin/*"
+              element={<StaffPortal />}
+            />
             <Route path="/" element={<Portal />} />
             <Route path="/verify/:code" element={<Portal />} />
             <Route path="*" element={<Navigate replace to="/" />} />

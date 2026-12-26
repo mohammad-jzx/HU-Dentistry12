@@ -4,34 +4,7 @@ import tailwind from "@tailwindcss/vite";
 export default defineConfig(({ mode }) => ({
   build: { outDir: mode === "staff" ? "dist/staff" : "dist/public" },
   root: "frontend",
-  plugins: [
-    react(),
-    tailwind(),
-    {
-      name: "portal-hosts",
-      configureServer(server) {
-        server.middlewares.use((req, res, next) => {
-          const path = new URL(req.url || "/", "http://localhost").pathname;
-          const staff =
-            req.headers.host?.toLowerCase() === "admin.localhost:5173";
-          if (
-            !staff &&
-            (/^\/admin(?:\/|$)/i.test(path) ||
-              /^\/src\/(Admin|Issue|Records|Bulk|GroupUpload|Stamp)\.tsx$/i.test(
-                path,
-              ) ||
-              (/^\/api\//.test(path) &&
-                !/^\/api\/v1\/public\/verify\/[^/]+(?:\/image)?$/.test(path)))
-          ) {
-            res.statusCode = 404;
-            res.end("Not found");
-            return;
-          }
-          next();
-        });
-      },
-    },
-  ],
+  plugins: [react(), tailwind()],
   server: {
     host: "127.0.0.1",
     port: 5173,
