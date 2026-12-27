@@ -117,6 +117,7 @@ export function route(
       );
       s.locals.actor = {
         id,
+        role: user.role,
         localAdmin: isLocalAdmin(r, user),
         login: user.login,
         grants: user.policy.grants,

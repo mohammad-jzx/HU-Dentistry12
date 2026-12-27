@@ -89,6 +89,7 @@ export function identifier(year: string) {
 }
 export type Actor = {
   localAdmin?: boolean;
+  role?: string;
   id: string;
   login: string;
   grants: string[];

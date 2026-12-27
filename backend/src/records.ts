@@ -271,7 +271,7 @@ export async function finalize(
   }
 }
 export function needsSeparateApproval(a: Actor, preparer: string) {
-  return preparer === a.id && !a.localAdmin;
+  return preparer === a.id && a.role !== "Super" && !a.localAdmin;
 }
 export async function transition(
   t: Tx,

@@ -272,12 +272,26 @@ it("rejects duplicate filenames and incomplete rows", () => {
 });
 it("registers in parallel, protects private files, issues, replaces and revokes", async () => {
   const officer = await account("Officer"),
-    approver = await account("Approver");
+    approver = await account("Approver"),
+    superAdmin = await account("Super");
   const data = await sharp({
     create: { width: 1800, height: 1200, channels: 3, background: "white" },
   })
     .png()
     .toBuffer();
+  const own = await post("/certificates", superAdmin)
+    .attach("file", data, "admin-test.png")
+    .expect(200);
+  const ownPath = "/certificates/" + codeSchema.parse(own.body.code);
+  await post(ownPath + "/stamp", superAdmin)
+    .send({ revision: 0, confirmed: true, placement: initial })
+    .expect(200);
+  const eligible = await get("/pending/selection", superAdmin).expect(200);
+  expect(eligible.body.eligible).toContainEqual({ code: own.body.code, revision: 1 });
+  await post(ownPath + "/activate", superAdmin)
+    .send({ revision: 1, confirmed: true })
+    .expect(200);
+  expect((await get("/public/verify/" + own.body.code)).body.status).toBe("Valid");
   const m = {
     name: "Fictional Example",
     title: "Fictional workshop",
