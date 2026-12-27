@@ -75,7 +75,6 @@ model Certificate {
   group         Batch?       @relation(fields: [batch], references: [key])
   filename      String?
   error         String?
-  events        Event[]
   created       DateTime     @default(now())
 
   @@unique([batch, filename])
@@ -134,7 +133,6 @@ model Event {
   user        Employee?    @relation(fields: [actor], references: [id])
   action      String
   target      String?
-  certificate Certificate? @relation(fields: [target], references: [code])
   detail      String?
   request     String?
   created     DateTime     @default(now())
@@ -174,4 +172,10 @@ model StampJob {
   leaseToken  String?
 
   @@index([availableAt])
+}
+
+// Durable queue for removing certificate files after an authorized purge.
+model FileCleanup {
+  key     String   @id
+  created DateTime @default(now())
 }
