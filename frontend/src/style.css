@@ -390,6 +390,9 @@ aside {
   border-inline-end: 1px solid var(--line);
   padding-inline-end: 18px;
 }
+.admin-menu-toggle {
+  display: none;
+}
 .admin h1 {
   font-size: 36px;
   margin-top: 4px;
@@ -484,11 +487,43 @@ tr:hover {
     display: block;
   }
   aside {
-    display: flex;
-    overflow: auto;
+    display: block;
+    padding: 0;
     margin-bottom: 22px;
-    white-space: nowrap;
     border: 0;
+  }
+  .admin-menu-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 46px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: white;
+    color: var(--deep-red);
+    text-align: start;
+  }
+  #staff-navigation {
+    display: none;
+  }
+  #staff-navigation.open {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+    gap: 6px;
+    padding: 10px;
+    margin-top: 6px;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  #staff-navigation a,
+  #staff-navigation button {
+    min-height: 44px;
+    overflow-wrap: anywhere;
+  }
+  #staff-navigation svg {
+    flex: none;
   }
   .hero:after {
     opacity: 0.6;
@@ -501,6 +536,30 @@ tr:hover {
   }
 }
 @media (max-width: 720px) {
+  input:not([type="checkbox"], [type="range"], [type="color"], [type="file"]),
+  select,
+  textarea,
+  .search input {
+    font-size: 16px;
+  }
+  header .brand {
+    min-width: 0;
+  }
+  header .brand > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  header .ghost {
+    min-height: 44px;
+  }
+  .admin .panel,
+  .admin section {
+    min-width: 0;
+  }
+  .scroll,
+  .viewer {
+    overscroll-behavior-x: contain;
+  }
   header .wrap {
     min-height: 76px;
   }

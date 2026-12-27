@@ -22,6 +22,8 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
+  Menu,
+  X,
 } from "lucide-react";
 import {
   Button,
@@ -66,43 +68,41 @@ function Login() {
               "سجّل الدخول لختم الشهادات وإدارتها.",
             )}
           </p>
-          {(["login", "password"]).map(
-            (k) => (
-              <div className="login-field" key={k}>
-                <label htmlFor={"staff-" + k}>{label(k)}</label>
-                <div className="login-input">
-                  <input
-                    required
-                    name={k}
-                    id={"staff-" + k}
-                    {...(k === "login"
-                      ? {
-                          value: login,
-                          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                            setName(e.target.value),
-                        }
-                      : {})}
-                    autoComplete={k === "login" ? "username" : "current-password"}
-                    type={k === "password" && !visible ? "password" : "text"}
-                  />
-                  {k === "password" && (
-                    <button
-                      type="button"
-                      className="reveal"
-                      aria-label={
-                        visible
-                          ? t("Hide password", "إخفاء كلمة المرور")
-                          : t("Show password", "إظهار كلمة المرور")
+          {["login", "password"].map((k) => (
+            <div className="login-field" key={k}>
+              <label htmlFor={"staff-" + k}>{label(k)}</label>
+              <div className="login-input">
+                <input
+                  required
+                  name={k}
+                  id={"staff-" + k}
+                  {...(k === "login"
+                    ? {
+                        value: login,
+                        onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+                          setName(e.target.value),
                       }
-                      onClick={() => reveal(!visible)}
-                    >
-                      {visible ? <EyeOff size={19} /> : <Eye size={19} />}
-                    </button>
-                  )}
-                </div>
+                    : {})}
+                  autoComplete={k === "login" ? "username" : "current-password"}
+                  type={k === "password" && !visible ? "password" : "text"}
+                />
+                {k === "password" && (
+                  <button
+                    type="button"
+                    className="reveal"
+                    aria-label={
+                      visible
+                        ? t("Hide password", "إخفاء كلمة المرور")
+                        : t("Show password", "إظهار كلمة المرور")
+                    }
+                    onClick={() => reveal(!visible)}
+                  >
+                    {visible ? <EyeOff size={19} /> : <Eye size={19} />}
+                  </button>
+                )}
               </div>
-            ),
-          )}
+            </div>
+          ))}
           {a.notice}
           <Button disabled={a.busy}>
             {t("Sign in", "دخول")}
@@ -482,6 +482,7 @@ export default function Admin() {
     nav = useNavigate(),
     client = useQueryClient(),
     a = useAction();
+  const [menuOpen, setMenuOpen] = useState(false);
   if (axios.isAxiosError(q.error) && q.error.response?.status === 401)
     return <Login />;
   if (!user) return <Notice busy error={q.error} />;
@@ -575,41 +576,58 @@ export default function Admin() {
   return (
     <main className="admin">
       <aside>
-        {visible.map(([path, title, Icon], i) => (
-          <div key={path}>
-            {(i === 0 ||
-              path === "records" ||
-              path === "reports" ||
-              path === "accounts") && (
-              <span className="nav-heading">
-                {path === "records"
-                  ? t("Registry", "السجل")
-                  : path === "reports"
-                    ? t("Oversight", "المتابعة")
-                    : path === "accounts"
-                      ? t("Administration", "الإدارة")
-                      : t("Certificates", "الشهادات")}
-              </span>
-            )}
-            <NavLink end key={path} to={"/admin" + (path ? "/" + path : "")}>
-              <Icon />
-              {title}
-            </NavLink>
-          </div>
-        ))}
-        <Button
-          variant="ghost"
-          onClick={() =>
-            a.run(async () => {
-              await api.post("/auth/logout");
-              client.clear();
-              nav("/");
-            })
-          }
+        <button
+          type="button"
+          className="admin-menu-toggle"
+          aria-expanded={menuOpen}
+          aria-controls="staff-navigation"
+          onClick={() => setMenuOpen(!menuOpen)}
         >
-          <LogOut />
-          {user.login}
-        </Button>
+          {menuOpen ? <X size={20} /> : <Menu size={20} />}
+          {t("Staff menu", "قائمة الموظفين")}
+        </button>
+        <nav id="staff-navigation" className={menuOpen ? "open" : ""}>
+          {visible.map(([path, title, Icon], i) => (
+            <div key={path}>
+              {(i === 0 ||
+                path === "records" ||
+                path === "reports" ||
+                path === "accounts") && (
+                <span className="nav-heading">
+                  {path === "records"
+                    ? t("Registry", "السجل")
+                    : path === "reports"
+                      ? t("Oversight", "المتابعة")
+                      : path === "accounts"
+                        ? t("Administration", "الإدارة")
+                        : t("Certificates", "الشهادات")}
+                </span>
+              )}
+              <NavLink
+                end
+                key={path}
+                to={"/admin" + (path ? "/" + path : "")}
+                onClick={() => setMenuOpen(false)}
+              >
+                <Icon />
+                {title}
+              </NavLink>
+            </div>
+          ))}
+          <Button
+            variant="ghost"
+            onClick={() =>
+              a.run(async () => {
+                await api.post("/auth/logout");
+                client.clear();
+                nav("/");
+              })
+            }
+          >
+            <LogOut />
+            {user.login}
+          </Button>
+        </nav>
       </aside>
       <section>
         {a.notice}
