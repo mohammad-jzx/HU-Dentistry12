@@ -399,20 +399,20 @@ route("get", "/reports", "", async (r, s, a) => {
       : [],
   };
 });
-route("get", "/audit", "audit", async (r) =>
-  db.event.findMany({
-    take: 30,
-    skip: (page.parse(r.query.page) - 1) * 30,
-    orderBy: { created: "desc" },
-    select: {
-      action: true,
-      created: true,
-      user: { select: { login: true } },
-      detail: true,
-      target: true,
-      request: true,
-    },
-  }),
-);
+route("get", "/audit", "audit", async (r) => {
+  const offset = (page.parse(r.query.page) - 1) * 30;
+  return db.$queryRaw`
+    SELECT e.action, e.created, e.detail, e.target, e.request,
+      CASE WHEN u.id IS NULL THEN NULL
+        ELSE json_build_object('login', u.login) END AS "user"
+    FROM "Event" e LEFT JOIN "Employee" u ON u.id = e.actor
+    WHERE e.action <> 'Login' OR e.id IN (
+      SELECT DISTINCT ON (actor) id FROM "Event"
+      WHERE action = 'Login' AND actor IS NOT NULL
+      ORDER BY actor, created, id
+    )
+    ORDER BY e.created DESC, e.id DESC
+    LIMIT 30 OFFSET ${offset}`;
+});
 finish();
 export { app };

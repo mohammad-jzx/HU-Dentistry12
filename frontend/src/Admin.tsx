@@ -113,17 +113,38 @@ function Login() {
     </main>
   );
 }
+type AuditEntry = {
+  action: string;
+  created: string;
+  target: string | null;
+  detail: string | null;
+  request: string | null;
+  user: { login: string } | null;
+};
+function groupFileAccess(entries: AuditEntry[]) {
+  const groups: AuditEntry[][] = [];
+  const recent = new Map<string, AuditEntry[]>();
+  for (const entry of entries) {
+    if (entry.action === "File access" && entry.target) {
+      const key = JSON.stringify([entry.user?.login, entry.target]);
+      const group = recent.get(key);
+      if (group && Date.parse(group[0].created) - Date.parse(entry.created) <= 60000) {
+        group.push(entry);
+        continue;
+      }
+      const next = [entry];
+      recent.set(key, next);
+      groups.push(next);
+    } else groups.push([entry]);
+  }
+  return groups;
+}
 function Audit({ user }: { user: User }) {
   const [page, set] = useState(1),
-    q = useData<
-      {
-        action: string;
-        created: string;
-        target: string;
-        detail: string;
-        user?: { login: string };
-      }[]
-    >("/audit?page=" + page);
+    q = useData<AuditEntry[]>("/audit?page=" + page);
+  const time = (date: string) => new Date(date).toLocaleString(undefined, {
+    timeZone: user.settings.zone,
+  });
   return (
     <div className="panel">
       <h2>{t("Activity", "النشاط")}</h2>
@@ -131,20 +152,28 @@ function Audit({ user }: { user: User }) {
       <div className="scroll">
         <table>
           <tbody>
-            {q.data?.map((v, i) => (
+            {groupFileAccess(q.data ?? []).map((group, i) => {
+              const v = group[0];
+              return (
               <tr key={i}>
-                <td>
-                  {new Date(v.created).toLocaleString(undefined, {
-                    timeZone: user.settings.zone,
-                  })}
-                </td>
+                <td>{time(v.created)}</td>
                 <td>{v.user?.login}</td>
-                <td>{v.action}</td>
                 <td>
-                  {v.target} {v.detail}
+                  {group.length > 1 ? (
+                    <details>
+                      <summary>{v.action} ×{group.length}</summary>
+                      {group.map((item, n) => (
+                        <div key={n}>{time(item.created)} · {item.detail}</div>
+                      ))}
+                    </details>
+                  ) : v.action}
+                </td>
+                <td>
+                  {v.target} {group.length === 1 && v.detail}
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
         </table>
       </div>

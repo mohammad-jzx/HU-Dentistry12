@@ -282,7 +282,15 @@ route("post", "/auth/login", "public", async (r, s) => {
   const old = r.headers.cookie?.match(/(?:^|; )hu=([a-f0-9]{64})(?:;|$)/)?.[1];
   if (old) await state.del("session:" + digest(old));
   const token = randomBytes(32).toString("hex");
-  await audit(db, { ...user, grants: [], request: s.locals.request }, "Login");
+  await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${user.id}, 0))`;
+    const prior = await tx.event.findFirst({
+      where: { actor: user.id, action: "Login" },
+      select: { id: true },
+    });
+    if (!prior)
+      await audit(tx, { ...user, grants: [], request: s.locals.request }, "Login");
+  });
   await state.set(
     "session:" + digest(token),
     user.id + ":" + user.version,
