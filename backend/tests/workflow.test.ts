@@ -68,6 +68,23 @@ afterAll(async () => {
   await redis.quit();
   await db.$disconnect();
 });
+it("records only the first successful sign-in for each employee", async () => {
+  const login = randomUUID(), password = randomUUID();
+  names.push(login);
+  const employee = await db.employee.create({
+    data: { login, role: "Auditor", hash: await argon.hash(password) },
+  });
+  await post("/auth/login").send({ login, password }).expect(200);
+  const session = await post("/auth/login").send({ login, password }).expect(200);
+  expect(await db.event.count({ where: { actor: employee.id, action: "Login" } })).toBe(1);
+  await db.event.create({ data: { actor: employee.id, action: "Login" } });
+  await db.event.create({ data: { actor: employee.id, action: "Test operation" } });
+  const cookie = String(session.headers["set-cookie"]).split(";")[0];
+  const logs = await get("/audit", cookie).expect(200);
+  const mine = logs.body.filter((v: { user: { login: string } | null }) => v.user?.login === login);
+  expect(mine.filter((v: { action: string }) => v.action === "Login")).toHaveLength(1);
+  expect(mine.some((v: { action: string }) => v.action === "Test operation")).toBe(true);
+}, 30000);
 it("secure format, normalization, collision retry", async () => {
   const codes = new Set(
     Array.from({ length: 10000 }, () => identifier("2026")),
